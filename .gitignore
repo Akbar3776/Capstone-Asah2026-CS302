@@ -1,6 +1,8 @@
 node_modules/
 dist/
 coverage/
+.coverage
+htmlcov/
 .venv/
 __pycache__/
 .pytest_cache/
