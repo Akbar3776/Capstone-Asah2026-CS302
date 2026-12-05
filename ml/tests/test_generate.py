@@ -135,3 +135,11 @@ def test_generate_dataset_schema_integrity_and_determinism(tmp_path: Path) -> No
             assert cl_at >= s_at
 
     assert future_scheduled > 0
+
+    booking_counts = (
+        bookings.groupby("customer_id").size().reindex(customers["customer_id"], fill_value=0)
+    )
+    third = len(customers) // 3
+    first_mean = float(booking_counts.iloc[:third].mean())
+    last_mean = float(booking_counts.iloc[-third:].mean())
+    assert 0.6 <= (first_mean / max(0.01, last_mean)) <= 1.6

@@ -23,9 +23,9 @@ SEGMENT_WEIGHTS: dict[str, float] = {
 }
 
 PERSONA_WEIGHTS: dict[str, float] = {
-    "rajin": 0.35,
-    "menurun": 0.33,
-    "pasif": 0.22,
+    "rajin": 0.36,
+    "menurun": 0.34,
+    "pasif": 0.20,
     "baru": 0.10,
 }
 
@@ -45,10 +45,10 @@ class PersonaProfile:
 
 PERSONA_PARAMS: dict[str, PersonaProfile] = {
     "rajin": PersonaProfile(
-        bookings_per_week=1.75,
-        attend_prob=0.95,
+        bookings_per_week=1.65,
+        attend_prob=0.96,
         no_show_prob=0.01,
-        response_prob=0.95,
+        response_prob=0.97,
     ),
     "menurun": PersonaProfile(
         bookings_per_week=0.80,
@@ -73,12 +73,12 @@ SEGMENT_MODIFIERS: dict[str, tuple[float, float, float]] = {
 }
 
 CLASS_CATALOG: list[tuple[str, str, int, int | None]] = [
-    ("Senam Sehat Pagi", "GROUP_CLASS", 60, 15),
-    ("Yoga Flow", "GROUP_CLASS", 60, 12),
-    ("Pilates Dasar", "GROUP_CLASS", 60, 12),
-    ("Cardio Ringan", "GROUP_CLASS", 45, 15),
-    ("Mobility & Stretching", "GROUP_CLASS", 45, 12),
-    ("Core Stability", "GROUP_CLASS", 60, 10),
+    ("Senam Sehat Pagi", "GROUP_CLASS", 60, 25),
+    ("Yoga Flow", "GROUP_CLASS", 60, 22),
+    ("Pilates Dasar", "GROUP_CLASS", 60, 22),
+    ("Cardio Ringan", "GROUP_CLASS", 45, 25),
+    ("Mobility & Stretching", "GROUP_CLASS", 45, 20),
+    ("Core Stability", "GROUP_CLASS", 60, 20),
     ("Strength Training", "PRIVATE", 60, 1),
     ("Private Coaching", "PRIVATE", 60, 1),
 ]
@@ -157,14 +157,16 @@ def _build_schedules(
     start_date: date,
     end_date: date,
 ) -> list[dict[str, object]]:
+    group_classes = [c for c in CLASS_CATALOG if c[1] == "GROUP_CLASS"]
+    private_classes = [c for c in CLASS_CATALOG if c[1] == "PRIVATE"]
     schedules: list[dict[str, object]] = []
     total_days = (end_date - start_date).days + FUTURE_HORIZON_DAYS + 1
     for offset in range(total_days):
         day = start_date + timedelta(days=offset)
-        n_classes = 4 if day.weekday() < 5 else 3
-        chosen_slots = rng.sample(TIME_SLOTS_WIB, k=n_classes)
-        for slot in sorted(chosen_slots):
-            class_name, session_type, duration, cap = rng.choice(CLASS_CATALOG)
+        n_group = 6 if day.weekday() < 5 else 5
+        chosen_slots = [rng.choice(TIME_SLOTS_WIB) for _ in range(n_group)]
+        for idx, slot in enumerate(sorted(chosen_slots)):
+            class_name, session_type, duration, cap = rng.choice(group_classes)
             starts_dt = datetime.combine(day, slot, tzinfo=WIB)
             schedules.append(
                 {
@@ -175,9 +177,23 @@ def _build_schedules(
                     "starts_at": _iso_wib(starts_dt),
                     "duration_minutes": duration,
                     "coach_name": rng.choice(COACHES),
-                    "location": "Area Gym"
-                    if session_type == "PRIVATE"
-                    else rng.choice(LOCATIONS[:2]),
+                    "location": LOCATIONS[idx % 2],
+                    "capacity": cap if cap is not None else "",
+                }
+            )
+        for slot in rng.sample(TIME_SLOTS_WIB, k=2):
+            class_name, session_type, duration, cap = rng.choice(private_classes)
+            starts_dt = datetime.combine(day, slot, tzinfo=WIB)
+            schedules.append(
+                {
+                    "schedule_id": _next_uuid(rng),
+                    "class_name": class_name,
+                    "session_type": session_type,
+                    "starts_at_dt": starts_dt,
+                    "starts_at": _iso_wib(starts_dt),
+                    "duration_minutes": duration,
+                    "coach_name": rng.choice(COACHES),
+                    "location": "Area Gym",
                     "capacity": cap if cap is not None else "",
                 }
             )
@@ -261,17 +277,18 @@ def _build_bookings_and_reminders(
     booked_pairs: set[tuple[str, str]] = set()
     all_days = sorted(schedules_by_day.keys())
 
-    for cust in customers:
-        cid = str(cust["customer_id"])
-        segment = str(cust["segment"])
-        joined_date = cust["joined_date"]
-        assert isinstance(joined_date, date)
-        timeline = persona_timeline[cid]
-        attend_delta, no_show_delta, resp_delta = SEGMENT_MODIFIERS[segment]
-
-        for day in all_days:
+    for day in all_days:
+        day_customers = list(customers)
+        rng.shuffle(day_customers)
+        for cust in day_customers:
+            cid = str(cust["customer_id"])
+            segment = str(cust["segment"])
+            joined_date = cust["joined_date"]
+            assert isinstance(joined_date, date)
             if day < joined_date:
                 continue
+            timeline = persona_timeline[cid]
+            attend_delta, no_show_delta, resp_delta = SEGMENT_MODIFIERS[segment]
             month_idx = max(0, min(len(timeline) - 1, (day - start_date).days // 30))
             persona = timeline[month_idx]
             profile = PERSONA_PARAMS[persona]
