@@ -1,0 +1,176 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Segment {
+  LANSIA
+  IBU
+  MENENGAH_ATAS
+  UMUM
+}
+
+enum PriorityLabel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum SessionType {
+  GROUP_CLASS
+  PRIVATE
+}
+
+enum AttendanceStatus {
+  BOOKED
+  ATTENDED
+  NO_SHOW
+  CANCELLED
+}
+
+enum ReminderType {
+  REMINDER
+  FOLLOW_UP
+}
+
+enum ReminderStatus {
+  SCHEDULED
+  SENT
+  RESPONDED
+  NO_RESPONSE
+}
+
+enum DraftSource {
+  GEMINI
+  TEMPLATE
+  MANUAL
+}
+
+model Admin {
+  id           String                @id @default(uuid()) @db.Uuid
+  email        String                @unique
+  passwordHash String                @map("password_hash")
+  name         String
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz
+  statusEvents ReminderStatusEvent[]
+
+  @@map("admins")
+}
+
+model Customer {
+  id                 String              @id @default(uuid()) @db.Uuid
+  name               String              @db.VarChar(100)
+  phone              String              @unique @db.VarChar(15)
+  segment            Segment
+  remainingSessions  Int                 @default(0) @map("remaining_sessions")
+  joinedAt           DateTime            @map("joined_at") @db.Date
+  historyChangedAt   DateTime            @default(now()) @map("history_changed_at") @db.Timestamptz
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz
+  bookings           Booking[]
+  reminders          Reminder[]
+  priorityPrediction PriorityPrediction?
+
+  @@map("customers")
+}
+
+model Schedule {
+  id              String      @id @default(uuid()) @db.Uuid
+  className       String      @map("class_name") @db.VarChar(100)
+  sessionType     SessionType @map("session_type")
+  startsAt        DateTime    @map("starts_at") @db.Timestamptz
+  durationMinutes Int         @default(60) @map("duration_minutes")
+  coachName       String?     @map("coach_name") @db.VarChar(100)
+  location        String?     @db.VarChar(100)
+  capacity        Int?
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+  bookings        Booking[]
+  reminders       Reminder[]
+
+  @@index([startsAt])
+  @@map("schedules")
+}
+
+model Booking {
+  id         String           @id @default(uuid()) @db.Uuid
+  scheduleId String           @map("schedule_id") @db.Uuid
+  customerId String           @map("customer_id") @db.Uuid
+  attendance AttendanceStatus @default(BOOKED)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+  schedule   Schedule         @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  customer   Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([scheduleId, customerId])
+  @@map("bookings")
+}
+
+model Reminder {
+  id         String                @id @default(uuid()) @db.Uuid
+  customerId String                @map("customer_id") @db.Uuid
+  scheduleId String                @map("schedule_id") @db.Uuid
+  type       ReminderType
+  status     ReminderStatus        @default(SCHEDULED)
+  sentAt     DateTime?             @map("sent_at") @db.Timestamptz
+  closedAt   DateTime?             @map("closed_at") @db.Timestamptz
+  createdAt  DateTime              @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime              @updatedAt @map("updated_at") @db.Timestamptz
+  customer   Customer              @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  schedule   Schedule              @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  draft      Draft?
+  events     ReminderStatusEvent[]
+
+  @@index([status])
+  @@index([scheduleId])
+  @@index([customerId])
+  @@map("reminders")
+}
+
+model Draft {
+  id         String      @id @default(uuid()) @db.Uuid
+  reminderId String      @unique @map("reminder_id") @db.Uuid
+  content    String      @db.VarChar(1000)
+  source     DraftSource
+  isStale    Boolean     @default(false) @map("is_stale")
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+  reminder   Reminder    @relation(fields: [reminderId], references: [id], onDelete: Cascade)
+
+  @@map("drafts")
+}
+
+model ReminderStatusEvent {
+  id               String          @id @default(uuid()) @db.Uuid
+  reminderId       String          @map("reminder_id") @db.Uuid
+  fromStatus       ReminderStatus? @map("from_status")
+  toStatus         ReminderStatus  @map("to_status")
+  changedAt        DateTime        @default(now()) @map("changed_at") @db.Timestamptz
+  changedByAdminId String?         @map("changed_by_admin_id") @db.Uuid
+  reminder         Reminder        @relation(fields: [reminderId], references: [id], onDelete: Cascade)
+  changedByAdmin   Admin?          @relation(fields: [changedByAdminId], references: [id], onDelete: SetNull)
+
+  @@index([reminderId])
+  @@map("reminder_status_events")
+}
+
+model PriorityPrediction {
+  id           String        @id @default(uuid()) @db.Uuid
+  customerId   String        @unique @map("customer_id") @db.Uuid
+  label        PriorityLabel
+  labelRank    Int           @map("label_rank")
+  probLow      Float         @map("prob_low")
+  probMedium   Float         @map("prob_medium")
+  probHigh     Float         @map("prob_high")
+  modelVersion String        @map("model_version")
+  features     Json
+  topFactors   Json?         @map("top_factors")
+  predictedAt  DateTime      @map("predicted_at") @db.Timestamptz
+  customer     Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@map("priority_predictions")
+}

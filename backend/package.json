@@ -23,19 +23,24 @@
     "export:features": "tsx scripts/export-features.ts"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
     "dotenv": "^16.4.7",
     "express": "^5.3.0",
     "gymnasyum-smart-reminder": "file:..",
     "helmet": "^8.1.0",
+    "pg": "^8.23.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
     "@types/express": "^5.0.0",
     "@types/node": "^22.13.0",
+    "@types/pg": "^8.23.1",
     "@types/supertest": "^6.0.2",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^9.39.0",
+    "prisma": "^7.10.1",
     "supertest": "^7.0.0",
     "tsx": "^4.19.3",
     "typescript": "^5.8.3",
