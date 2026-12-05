@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gymnasyum-ml"
+version = "0.1.0"
+requires-python = ">=3.12"
+
+[tool.setuptools.packages.find]
+include = ["ml*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "ai-service"]
+testpaths = ["ml/tests", "ai-service/tests"]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "ai-service"
+explicit_package_bases = true
+strict = true
+
+[[tool.mypy.overrides]]
+module = ["joblib", "sklearn.*", "xgboost.*", "shap"]
+ignore_missing_imports = true
