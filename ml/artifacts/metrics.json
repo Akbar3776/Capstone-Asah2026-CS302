@@ -1,0 +1,102 @@
+{
+  "model_version": "random_forest-v1.0.0",
+  "selected_model": "random_forest",
+  "best_params": {
+    "n_estimators": 100,
+    "max_depth": 6,
+    "min_samples_leaf": 5,
+    "seed": 42
+  },
+  "cv_f1_macro": 0.7902,
+  "candidates": {
+    "logistic_regression": {
+      "cv_f1_macro": 0.7832,
+      "params": {
+        "C": 0.1,
+        "seed": 42
+      }
+    },
+    "random_forest": {
+      "cv_f1_macro": 0.7902,
+      "params": {
+        "n_estimators": 100,
+        "max_depth": 6,
+        "min_samples_leaf": 5,
+        "seed": 42
+      }
+    },
+    "xgboost": {
+      "cv_f1_macro": 0.7875,
+      "params": {
+        "n_estimators": 100,
+        "max_depth": 3,
+        "learning_rate": 0.1,
+        "seed": 42
+      }
+    }
+  },
+  "test_metrics": {
+    "test_samples": 329,
+    "accuracy": 0.7781,
+    "precision_macro": 0.7819,
+    "recall_macro": 0.7919,
+    "f1_macro": 0.7824,
+    "confusion_matrix": [
+      [
+        88,
+        7,
+        0
+      ],
+      [
+        29,
+        101,
+        15
+      ],
+      [
+        1,
+        21,
+        67
+      ]
+    ],
+    "classification_report": {
+      "LOW": {
+        "precision": 0.7457627118644068,
+        "recall": 0.9263157894736842,
+        "f1-score": 0.8262910798122066,
+        "support": 95.0
+      },
+      "MEDIUM": {
+        "precision": 0.7829457364341085,
+        "recall": 0.696551724137931,
+        "f1-score": 0.7372262773722628,
+        "support": 145.0
+      },
+      "HIGH": {
+        "precision": 0.8170731707317073,
+        "recall": 0.7528089887640449,
+        "f1-score": 0.783625730994152,
+        "support": 89.0
+      },
+      "accuracy": 0.7781155015197568,
+      "macro avg": {
+        "precision": 0.7819272063434074,
+        "recall": 0.7918921674585534,
+        "f1-score": 0.7823810293928738,
+        "support": 329.0
+      },
+      "weighted avg": {
+        "precision": 0.7814410383136362,
+        "recall": 0.7781155015197568,
+        "f1-score": 0.7754959053483808,
+        "support": 329.0
+      }
+    }
+  },
+  "baseline_comparison": {
+    "baseline_f1_macro": 0.7012,
+    "baseline_accuracy": 0.7021,
+    "f1_delta": 0.0812
+  },
+  "min_f1_gate": 0.75,
+  "gate_passed": true
+}

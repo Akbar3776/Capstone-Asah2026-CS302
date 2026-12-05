@@ -1,0 +1,33 @@
+{
+  "model_version": "random_forest-v1.0.0",
+  "model_type": "random_forest",
+  "feature_order": [
+    "days_since_last_visit",
+    "visits_30d",
+    "visits_90d",
+    "no_show_rate_90d",
+    "cancel_rate_90d",
+    "reminders_sent_90d",
+    "response_rate_90d",
+    "consecutive_no_response",
+    "tenure_days"
+  ],
+  "classes": [
+    "LOW",
+    "MEDIUM",
+    "HIGH"
+  ],
+  "best_params": {
+    "n_estimators": 100,
+    "max_depth": 6,
+    "min_samples_leaf": 5,
+    "seed": 42
+  },
+  "trained_at": "2026-12-06T05:05:44+07:00",
+  "versions": {
+    "scikit-learn": "1.9.1",
+    "xgboost": "3.4.1",
+    "numpy": "2.5.5",
+    "joblib": "1.6.0"
+  }
+}
