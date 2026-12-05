@@ -18,22 +18,22 @@ python -m ml.validate data/cleaned
 
 | Urutan | Langkah (`clean_report.json`) | Aturan Penanganan | Alasan | Baris Terdampak |
 |---|---|---|---|---:|
-| 1 | `normalize_whitespace` | Hapus spasi berlebih di awal/akhir serta spasi ganda pada `name` dan `class_name`. | Mencegah duplikasi semu dan kegagalan pencocokan nama pada UI/draft. | 27 |
+| 1 | `normalize_whitespace` | Hapus spasi berlebih di awal/akhir serta spasi ganda pada `name` dan `class_name`. | Mencegah duplikasi semu dan kegagalan pencocokan nama pada UI/draft. | 21 |
 | 2 | `normalize_phones` | Hapus karakter non-digit dan ubah awalan `0…` atau `+62…` menjadi `62…`. | Menyeragamkan format telepon sesuai kontrak `^6280000\d{6}$`. | 16 |
-| 3 | `deduplicate_rows` | Hapus duplikat identik, duplikat primary key, duplikat nomor telepon, dan duplikat pasangan `(schedule_id, customer_id)`. | Menjaga integritas unik tabel dan mencegah penghitungan ganda pada agregasi fitur. | 152 |
+| 3 | `deduplicate_rows` | Hapus duplikat identik, duplikat primary key, duplikat nomor telepon, dan duplikat pasangan `(schedule_id, customer_id)`. | Menjaga integritas unik tabel dan mencegah penghitungan ganda pada agregasi fitur. | 317 |
 | 4 | `clip_numeric_ranges` | Klip `duration_minutes` ke rentang `15..240`, `remaining_sessions >= 0`, dan `capacity` ke `1..100`. | Menangani outlier ekstrem input jadwal (mis. 5 atau 360 menit) tanpa membuang histori valid. | 12 |
-| 5 | `fix_status_and_timestamps` | Kosongkan `sent_at`/`closed_at` tak valid pada status `SCHEDULED`/`SENT`, tukar `sent_at` ↔ `closed_at` bila `closed_at < sent_at`, selaraskan `created_at <= sent_at`, dan kembalikan kehadiran masa depan yang terisi ke `BOOKED`. | Menjamin konsistensi mesin status dan kronologi waktu bisnis WIB. | 37 |
-| 6 | `drop_missing_or_invalid` | Buang baris dengan kolom wajib kosong/null atau format tanggal/telepon tidak dapat dipulihkan. | Kolom wajib seperti `name` atau `class_name` tidak dapat diimputasi secara aman. | 10 |
-| 7 | `drop_orphan_fk` | Buang baris `bookings` dan `reminders` yang merujuk `customer_id` atau `schedule_id` yang terhapus pada langkah 6. | Menjaga integritas referensial 100% antar tabel sebelum pemodelan. | 180 |
+| 5 | `fix_status_and_timestamps` | Kosongkan `sent_at`/`closed_at` tak valid pada status `SCHEDULED`/`SENT`, tukar `sent_at` ↔ `closed_at` bila `closed_at < sent_at`, selaraskan `created_at <= sent_at`, dan kembalikan kehadiran masa depan yang terisi ke `BOOKED`. | Menjamin konsistensi mesin status dan kronologi waktu bisnis WIB. | 74 |
+| 6 | `drop_missing_or_invalid` | Buang baris dengan kolom wajib kosong/null atau format tanggal/telepon tidak dapat dipulihkan. | Kolom wajib seperti `name` atau `class_name` tidak dapat diimputasi secara aman. | 16 |
+| 7 | `drop_orphan_fk` | Buang baris `bookings` dan `reminders` yang merujuk `customer_id` atau `schedule_id` yang terhapus pada langkah 6. | Menjaga integritas referensial 100% antar tabel sebelum pemodelan. | 430 |
 
 ### 1.2 Dampak Jumlah Baris per Tabel
 
 | Tabel | Sebelum (`data/raw`) | Sesudah (`data/cleaned`) | Kehilangan Baris (%) |
 |---|---:|---:|---:|
 | `customers.csv` | 606 | 596 | 1.65% |
-| `schedules.csv` | 768 | 755 | 1.69% |
-| `bookings.csv` | 7,222 | 7,062 | 2.22% |
-| `reminders.csv` | 7,019 | 6,860 | 2.27% |
+| `schedules.csv` | 1,596 | 1,569 | 1.69% |
+| `bookings.csv` | 15,433 | 15,066 | 2.38% |
+| `reminders.csv` | 14,974 | 14,615 | 2.40% |
 
 Seluruh tabel memiliki kehilangan baris `<= 5%` dan lolos validasi akhir (`ml.validate data/cleaned` exit `0`, 0 isu). Menjalankan ulang `ml.clean` pada hasil `data/cleaned` menghasilkan keluaran identik (idempoten).
 

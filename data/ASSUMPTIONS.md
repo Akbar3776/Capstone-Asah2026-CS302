@@ -28,9 +28,9 @@
 
 | Persona | Proporsi Awal | `bookings_per_week` | `attend_prob` | `no_show_prob` | `response_prob` | Makna Perilaku |
 |---|---|---|---|---|---|---|
-| `rajin` | `0.35` | `1.75` | `0.95` | `0.01` | `0.95` | Anggota rutin (±1–2 kali/minggu), hampir selalu hadir dan membalas reminder. |
-| `menurun` | `0.33` | `0.80` | `0.60` | `0.22` | `0.55` | Frekuensi mulai melambat, sesekali *no-show* atau membatalkan, respons WA moderat. |
-| `pasif` | `0.22` | `0.07` | `0.30` | `0.40` | `0.18` | Jarang melakukan booking, risiko *no-show* dan tidak merespons tinggi. |
+| `rajin` | `0.36` | `1.65` | `0.96` | `0.01` | `0.97` | Anggota rutin (±1–2 kali/minggu), hampir selalu hadir dan membalas reminder. |
+| `menurun` | `0.34` | `0.80` | `0.60` | `0.22` | `0.55` | Frekuensi mulai melambat, sesekali *no-show* atau membatalkan, respons WA moderat. |
+| `pasif` | `0.20` | `0.07` | `0.30` | `0.40` | `0.18` | Jarang melakukan booking, risiko *no-show* dan tidak merespons tinggi. |
 | `baru` | `0.10` | Mengikuti profil acak (`0.4/0.35/0.25`) | — | — | — | Bergabung di tengah periode histori (`HISTORY_EXTRA_DAYS` s.d. akhir histori) untuk mensimulasikan anggota baru (`tenure_days` pendek). |
 
 ### 2.3 Modifikasi Segmen (`SEGMENT_MODIFIERS`) — *perlu konfirmasi UMKM*
@@ -50,8 +50,8 @@
 | `PAST_UNRECORDED_BOOKED_RATE` | `0.03` | ±3% booking masa lampau sengaja dibiarkan berstatus `BOOKED` untuk meniru data kehadiran yang belum dicatat admin (`contracts/domain.md` §4.1). |
 | `FUTURE_HORIZON_DAYS` | `14` | Menyertakan jadwal 14 hari setelah `dataset_end_date` berisi booking `BOOKED` dan reminder `SCHEDULED` agar halaman Jadwal Mendatang langsung terisi saat demo (`D-14`). |
 | `HISTORY_EXTRA_DAYS` | `10` | Tambahan 10 hari di atas `6 × 30` hari sehingga total rentang histori ≥190 hari (memenuhi syarat ≥180 hari). |
-| `CLASS_CATALOG` | 8 jenis kelas | 6 `GROUP_CLASS` (durasi 45–60 menit, kapasitas 10–15) dan 2 `PRIVATE` (durasi 60 menit, kapasitas 1). |
-| `COACHES`, `LOCATIONS`, `TIME_SLOTS_WIB` | 5 coach, 3 lokasi, 5 slot jam | Slot jam WIB (`07:00`, `09:00`, `16:30`, `18:30`, `19:30`), 4 kelas/hari kerja dan 3 kelas/akhir pekan. |
+| `CLASS_CATALOG` | 8 jenis kelas | 6 `GROUP_CLASS` (durasi 45–60 menit, kapasitas 20–25) dan 2 `PRIVATE` (durasi 60 menit, kapasitas 1). |
+| `COACHES`, `LOCATIONS`, `TIME_SLOTS_WIB` | 5 coach, 3 lokasi, 5 slot jam | Slot jam WIB (`07:00`, `09:00`, `16:30`, `18:30`, `19:30`), 6 `GROUP_CLASS`/hari kerja (5/akhir pekan) + 2 `PRIVATE`/hari. |
 
 ---
 
