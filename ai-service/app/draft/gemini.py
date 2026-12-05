@@ -24,11 +24,10 @@ class GoogleGenAIClient:
         self._model = model
 
     def generate(self, system_instruction: str, user_prompt: str, timeout_s: float) -> str:
-        timeout_ms = max(1, int(timeout_s * 1000))
         client = genai.Client(
             api_key=self._api_key,
             http_options=types.HttpOptions(
-                timeout=timeout_ms,
+                client_args={"timeout": max(0.1, timeout_s)},
                 retry_options=types.HttpRetryOptions(attempts=1),
             ),
         )

@@ -251,9 +251,20 @@ def test_google_genai_client_error_mapping(monkeypatch: pytest.MonkeyPatch) -> N
     fake_sdk = MagicMock()
     fake_sdk.models = fake_models
 
-    monkeypatch.setattr("app.draft.gemini.genai.Client", lambda **kwargs: fake_sdk)
+    captured_kwargs: dict[str, object] = {}
+
+    def _fake_client(**kwargs: object) -> MagicMock:
+        captured_kwargs.update(kwargs)
+        return fake_sdk
+
+    monkeypatch.setattr("app.draft.gemini.genai.Client", _fake_client)
     client = GoogleGenAIClient(api_key="dummy", model="gemini-3.5-flash-lite")
     assert client.generate("sys", "usr", 6.0) == "Halo Bapak/Ibu Siti Aminah..."
+    http_options = captured_kwargs["http_options"]
+    assert getattr(http_options, "timeout", None) is None
+    assert getattr(http_options, "client_args", None) == {"timeout": 6.0}
+    retry_options = getattr(http_options, "retry_options", None)
+    assert getattr(retry_options, "attempts", None) == 1
 
     fake_models.generate_content.side_effect = errors.APIError(403, {"error": {"message": "bad"}})
     with pytest.raises(GeminiCallError) as exc_403:
