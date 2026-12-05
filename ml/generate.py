@@ -443,12 +443,70 @@ def _write_csv(path: Path, columns: list[str], rows: list[dict[str, object]]) ->
         writer.writerows(rows)
 
 
+def _inject_dirty_issues(
+    seed: int,
+    customer_rows: list[dict[str, object]],
+    schedule_rows: list[dict[str, object]],
+    booking_rows: list[dict[str, object]],
+    reminder_rows: list[dict[str, object]],
+) -> None:
+    dirty_rng = random.Random(seed + 999)
+
+    n_missing_cust = max(2, int(len(customer_rows) * 0.008))
+    cust_indices = dirty_rng.sample(range(len(customer_rows)), k=min(len(customer_rows), 40))
+    for idx in cust_indices[:n_missing_cust]:
+        customer_rows[idx]["name"] = ""
+    for idx in cust_indices[n_missing_cust : n_missing_cust + 15]:
+        raw_phone = str(customer_rows[idx]["phone"])
+        variant = idx % 3
+        if variant == 0:
+            customer_rows[idx]["phone"] = "0" + raw_phone[2:]
+        elif variant == 1:
+            customer_rows[idx]["phone"] = "+" + raw_phone
+        else:
+            customer_rows[idx]["phone"] = f"{raw_phone[:4]}-{raw_phone[4:8]}-{raw_phone[8:]}"
+    for idx in cust_indices[n_missing_cust + 15 : n_missing_cust + 30]:
+        customer_rows[idx]["name"] = f"  {customer_rows[idx]['name']}  "
+
+    n_missing_sched = max(2, int(len(schedule_rows) * 0.008))
+    sched_indices = dirty_rng.sample(range(len(schedule_rows)), k=min(len(schedule_rows), 30))
+    for idx in sched_indices[:n_missing_sched]:
+        schedule_rows[idx]["class_name"] = ""
+    for idx in sched_indices[n_missing_sched : n_missing_sched + 12]:
+        schedule_rows[idx]["duration_minutes"] = 5 if idx % 2 == 0 else 360
+    for idx in sched_indices[n_missing_sched + 12 : n_missing_sched + 24]:
+        schedule_rows[idx]["class_name"] = f"  {schedule_rows[idx]['class_name']}   "
+
+    scheduled_indices = [i for i, r in enumerate(reminder_rows) if r["status"] == "SCHEDULED"]
+    for idx in scheduled_indices[: max(1, min(5, len(scheduled_indices)))]:
+        reminder_rows[idx]["sent_at"] = reminder_rows[idx]["created_at"]
+
+    sent_indices = [i for i, r in enumerate(reminder_rows) if r["status"] == "SENT"]
+    for idx in sent_indices[: max(1, min(5, len(sent_indices)))]:
+        reminder_rows[idx]["closed_at"] = reminder_rows[idx]["sent_at"]
+
+    closed_indices = [
+        i for i, r in enumerate(reminder_rows) if r["status"] in {"RESPONDED", "NO_RESPONSE"}
+    ]
+    for idx in closed_indices[: max(2, int(len(closed_indices) * 0.005))]:
+        old_sent = reminder_rows[idx]["sent_at"]
+        old_closed = reminder_rows[idx]["closed_at"]
+        reminder_rows[idx]["sent_at"] = old_closed
+        reminder_rows[idx]["closed_at"] = old_sent
+
+    for table in (customer_rows, schedule_rows, booking_rows, reminder_rows):
+        n_dup = max(1, int(len(table) * 0.01))
+        for idx in dirty_rng.sample(range(len(table)), k=min(n_dup, len(table))):
+            table.append(dict(table[idx]))
+
+
 def generate_dataset(
     seed: int = 42,
     customers: int = 600,
     months: int = 6,
     end_date: date = date(2026, 11, 30),
     out_dir: Path = REPO_ROOT / "data" / "synthetic",
+    dirty: bool = False,
 ) -> Path:
     rng = random.Random(seed)
     faker = Faker("id_ID")
@@ -464,6 +522,9 @@ def generate_dataset(
         rng, customer_rows, persona_timeline, schedule_rows, start_date, end_date
     )
 
+    if dirty:
+        _inject_dirty_issues(seed, customer_rows, schedule_rows, booking_rows, reminder_rows)
+
     _write_csv(out_path / "customers.csv", CUSTOMER_COLUMNS, customer_rows)
     _write_csv(out_path / "schedules.csv", SCHEDULE_COLUMNS, schedule_rows)
     _write_csv(out_path / "bookings.csv", BOOKING_COLUMNS, booking_rows)
@@ -472,7 +533,7 @@ def generate_dataset(
     meta = {
         "dataset_end_date": end_date.isoformat(),
         "seed": seed,
-        "customers": len(customer_rows),
+        "customers": customers,
     }
     (out_path / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     return out_path
@@ -485,6 +546,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--months", type=int, default=6)
     parser.add_argument("--end-date", type=date.fromisoformat, default=date(2026, 11, 30))
     parser.add_argument("--out", type=Path, default=Path("data/synthetic"))
+    parser.add_argument(
+        "--dirty", action="store_true", help="Inject documented data quality issues."
+    )
     return parser.parse_args(argv)
 
 
@@ -496,6 +560,7 @@ def main(argv: list[str] | None = None) -> int:
         months=args.months,
         end_date=args.end_date,
         out_dir=args.out,
+        dirty=args.dirty,
     )
     print(f"Generated synthetic dataset in {out_path}")
     return 0
