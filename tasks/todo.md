@@ -48,7 +48,7 @@
 
 ## Phase 3 — AI Service (Lane AE)
 - [x] **T22** [Sequential] — Endpoint `/predict` (model stub) (`ai-service/app/schemas.py`) | Ref: `docs/PP` C-06, U-07, A-3; plan §5.4, Q-18 | Verify: `pytest ai-service/tests/test_predict.py -q && ruff check ai-service && mypy ai-service/app`
-- [ ] **T23** [Sequential] — Integrasi artefak model final (`ai-service/models/model.joblib`) | Ref: `docs/PP` C-05, C-06, H-5; D-11 | Verify: `pytest ai-service/tests/test_model_artifact.py ai-service/tests/test_predict.py -q`
+- [x] **T23** [Sequential] — Integrasi artefak model final (`ai-service/models/model.joblib`) | Ref: `docs/PP` C-05, C-06, H-5; D-11 | Verify: `pytest ai-service/tests/test_model_artifact.py ai-service/tests/test_predict.py -q`
 - [ ] **T24** [Parallel-Safe] — Formatter tanggal/jam, template cadangan & checker draft (`ai-service/app/draft/models.py`) | Ref: `docs/PP` C-07, R-4, R-5, U-08; plan §5.4 | Verify: `pytest ai-service/tests/test_draft_template.py -q`
 - [ ] **T25** [Sequential] — Klien Gemini, prompt & endpoint `/generate-draft` (`ai-service/app/draft/prompt.py`) | Ref: `docs/PP` C-07, A-4, R-4, R-5, S-05, U-08; plan §5.4, plan §6.3 (LLM) | Verify: `pytest ai-service/tests/test_generate_draft.py -q && ruff check ai-service && mypy ai-service/app`
 - [ ] **T26** [Parallel-Safe] — Dokumentasi prompt & evaluasi rubrik 30 sampel (`ai-service/eval/cases.json`) | Ref: `docs/PP` C-07, C-13, H-5, U-08, J-W3 ("perbaikan prompt berdasarkan rubrik") | Verify: `python ai-service/eval/run_rubric.py --dry-run && python -c "import csv;r=list(csv.DictReader(open('ai-service/eval/results.csv',encoding='utf-8')));assert len(r)==30 and all(x['jadwal_benar']=='True' for x in r);print('OK')"`
