@@ -1,0 +1,71 @@
+name: Bug Report
+description: Laporkan bug atau kegagalan skenario uji (U-LOG)
+title: "[Bug]: "
+labels: ["type:bug"]
+body:
+  - type: input
+    id: scenario
+    attributes:
+      label: ID Skenario Uji (U-LOG)
+      description: Contoh U-01, U-04, U-10 (isi "Ad-hoc" bila di luar tabel §6 PP)
+      placeholder: U-04
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Prioritas
+      options:
+        - priority:high
+        - priority:medium
+        - priority:low
+    validations:
+      required: true
+  - type: dropdown
+    id: lane
+    attributes:
+      label: Lane
+      options:
+        - lane:ds
+        - lane:ae
+        - lane:fs
+    validations:
+      required: true
+  - type: input
+    id: pj
+    attributes:
+      label: Penanggung Jawab (PJ)
+      placeholder: "@username / Nama anggota"
+    validations:
+      required: true
+  - type: textarea
+    id: langkah
+    attributes:
+      label: Langkah Reproduksi
+      description: Langkah berurutan untuk memicu bug
+      placeholder: |
+        1. Buka halaman ...
+        2. Klik ...
+    validations:
+      required: true
+  - type: textarea
+    id: data_uji
+    attributes:
+      label: Data Uji
+      description: Input atau kondisi awal yang digunakan (tanpa data pribadi/secret)
+      placeholder: "Customer ID ..., jadwal besok 07:00 WIB"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Hasil Diharapkan
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Hasil Aktual
+      description: Sertakan pesan error / log / screenshot bila ada
+    validations:
+      required: true

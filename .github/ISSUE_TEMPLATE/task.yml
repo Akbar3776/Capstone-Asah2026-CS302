@@ -1,0 +1,48 @@
+name: Task
+description: Lacak task implementasi dari tasks/todo.md dan tasks/plan.md
+title: "[Task]: "
+labels: ["type:task"]
+body:
+  - type: input
+    id: task_id
+    attributes:
+      label: ID Task
+      description: ID task di tasks/todo.md (mis. T29)
+      placeholder: T29
+    validations:
+      required: true
+  - type: dropdown
+    id: lane
+    attributes:
+      label: Lane
+      options:
+        - DS
+        - AE
+        - FS
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Prioritas
+      options:
+        - priority:high
+        - priority:medium
+        - priority:low
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Deskripsi & Acceptance Criteria (AC)
+      description: Salin ringkasan & AC dari kartu di tasks/plan.md §8
+    validations:
+      required: true
+  - type: textarea
+    id: verify
+    attributes:
+      label: Perintah Verify
+      description: Perintah Verify persis dari kartu tasks/plan.md §8
+      render: bash
+    validations:
+      required: true
