@@ -1,0 +1,554 @@
+{
+  "as_of": "2026-11-30T12:00:00+07:00",
+  "customers": [
+    {
+      "customer_id": "10000000-0000-4000-8000-000000000001",
+      "name": "Siti Aminah",
+      "phone": "6280000000001",
+      "segment": "LANSIA",
+      "remaining_sessions": 4,
+      "joined_at": "2025-10-01"
+    },
+    {
+      "customer_id": "10000000-0000-4000-8000-000000000002",
+      "name": "Ratna Dewi",
+      "phone": "6280000000002",
+      "segment": "IBU",
+      "remaining_sessions": 8,
+      "joined_at": "2026-06-01"
+    },
+    {
+      "customer_id": "10000000-0000-4000-8000-000000000003",
+      "name": "Budi Santoso",
+      "phone": "6280000000003",
+      "segment": "MENENGAH_ATAS",
+      "remaining_sessions": 2,
+      "joined_at": "2026-03-01"
+    },
+    {
+      "customer_id": "10000000-0000-4000-8000-000000000004",
+      "name": "Andi Pratama",
+      "phone": "6280000000004",
+      "segment": "UMUM",
+      "remaining_sessions": 6,
+      "joined_at": "2026-09-01"
+    },
+    {
+      "customer_id": "10000000-0000-4000-8000-000000000005",
+      "name": "Lestari Wulandari",
+      "phone": "6280000000005",
+      "segment": "IBU",
+      "remaining_sessions": 5,
+      "joined_at": "2026-08-01"
+    },
+    {
+      "customer_id": "10000000-0000-4000-8000-000000000006",
+      "name": "Hendra Wijaya",
+      "phone": "6280000000006",
+      "segment": "MENENGAH_ATAS",
+      "remaining_sessions": 10,
+      "joined_at": "2026-07-01"
+    },
+    {
+      "customer_id": "10000000-0000-4000-8000-000000000007",
+      "name": "Kartini Susilo",
+      "phone": "6280000000007",
+      "segment": "LANSIA",
+      "remaining_sessions": 3,
+      "joined_at": "2026-11-10"
+    }
+  ],
+  "schedules": [
+    {
+      "schedule_id": "20000000-0000-4000-8000-000000000001",
+      "class_name": "Senam Sehat Pagi",
+      "session_type": "GROUP_CLASS",
+      "starts_at": "2026-11-25T07:00:00+07:00",
+      "duration_minutes": 60,
+      "coach_name": "Coach Sari",
+      "location": "Studio A",
+      "capacity": 15
+    },
+    {
+      "schedule_id": "20000000-0000-4000-8000-000000000002",
+      "class_name": "Yoga Flow",
+      "session_type": "GROUP_CLASS",
+      "starts_at": "2026-11-10T07:00:00+07:00",
+      "duration_minutes": 60,
+      "coach_name": "Coach Maya",
+      "location": "Studio B",
+      "capacity": 12
+    },
+    {
+      "schedule_id": "20000000-0000-4000-8000-000000000003",
+      "class_name": "Pilates Dasar",
+      "session_type": "GROUP_CLASS",
+      "starts_at": "2026-10-15T07:00:00+07:00",
+      "duration_minutes": 60,
+      "coach_name": "Coach Maya",
+      "location": "Studio B",
+      "capacity": 12
+    },
+    {
+      "schedule_id": "20000000-0000-4000-8000-000000000004",
+      "class_name": "Cardio Ringan",
+      "session_type": "GROUP_CLASS",
+      "starts_at": "2026-09-20T07:00:00+07:00",
+      "duration_minutes": 45,
+      "coach_name": "Coach Rina",
+      "location": "Studio A",
+      "capacity": 15
+    },
+    {
+      "schedule_id": "20000000-0000-4000-8000-000000000005",
+      "class_name": "Strength Training",
+      "session_type": "PRIVATE",
+      "starts_at": "2026-08-15T07:00:00+07:00",
+      "duration_minutes": 60,
+      "coach_name": "Coach Dimas",
+      "location": "Area Gym",
+      "capacity": 1
+    },
+    {
+      "schedule_id": "20000000-0000-4000-8000-000000000006",
+      "class_name": "Mobility",
+      "session_type": "GROUP_CLASS",
+      "starts_at": "2026-11-20T07:00:00+07:00",
+      "duration_minutes": 60,
+      "coach_name": "Coach Sari",
+      "location": "Studio A",
+      "capacity": 10
+    },
+    {
+      "schedule_id": "20000000-0000-4000-8000-000000000007",
+      "class_name": "Core Stability",
+      "session_type": "GROUP_CLASS",
+      "starts_at": "2026-11-28T07:00:00+07:00",
+      "duration_minutes": 60,
+      "coach_name": "Coach Dimas",
+      "location": "Studio A",
+      "capacity": 10
+    },
+    {
+      "schedule_id": "20000000-0000-4000-8000-000000000008",
+      "class_name": "Body Balance",
+      "session_type": "GROUP_CLASS",
+      "starts_at": "2026-11-29T07:00:00+07:00",
+      "duration_minutes": 60,
+      "coach_name": "Coach Maya",
+      "location": "Studio B",
+      "capacity": 10
+    },
+    {
+      "schedule_id": "20000000-0000-4000-8000-000000000009",
+      "class_name": "Senam Pagi",
+      "session_type": "GROUP_CLASS",
+      "starts_at": "2026-12-05T07:00:00+07:00",
+      "duration_minutes": 60,
+      "coach_name": "Coach Sari",
+      "location": "Studio A",
+      "capacity": 15
+    },
+    {
+      "schedule_id": "20000000-0000-4000-8000-000000000010",
+      "class_name": "Yoga Pagi",
+      "session_type": "GROUP_CLASS",
+      "starts_at": "2026-12-06T07:00:00+07:00",
+      "duration_minutes": 60,
+      "coach_name": "Coach Maya",
+      "location": "Studio B",
+      "capacity": 15
+    },
+    {
+      "schedule_id": "20000000-0000-4000-8000-000000000011",
+      "class_name": "Private Coaching",
+      "session_type": "PRIVATE",
+      "starts_at": "2026-11-29T12:00:00+07:00",
+      "duration_minutes": 60,
+      "coach_name": "Coach Dimas",
+      "location": "Area Gym",
+      "capacity": 1
+    },
+    {
+      "schedule_id": "20000000-0000-4000-8000-000000000012",
+      "class_name": "Batas 90 Hari Eksklusif",
+      "session_type": "GROUP_CLASS",
+      "starts_at": "2026-09-01T12:00:00+07:00",
+      "duration_minutes": 60,
+      "coach_name": "Coach Rina",
+      "location": "Studio A",
+      "capacity": 10
+    },
+    {
+      "schedule_id": "20000000-0000-4000-8000-000000000013",
+      "class_name": "Batas 90 Hari Inklusif",
+      "session_type": "GROUP_CLASS",
+      "starts_at": "2026-09-01T12:00:01+07:00",
+      "duration_minutes": 60,
+      "coach_name": "Coach Rina",
+      "location": "Studio A",
+      "capacity": 10
+    },
+    {
+      "schedule_id": "20000000-0000-4000-8000-000000000014",
+      "class_name": "Batas 30 Hari Eksklusif",
+      "session_type": "GROUP_CLASS",
+      "starts_at": "2026-10-31T12:00:00+07:00",
+      "duration_minutes": 60,
+      "coach_name": "Coach Rina",
+      "location": "Studio A",
+      "capacity": 10
+    },
+    {
+      "schedule_id": "20000000-0000-4000-8000-000000000015",
+      "class_name": "Batas 30 Hari Inklusif",
+      "session_type": "GROUP_CLASS",
+      "starts_at": "2026-10-31T12:00:01+07:00",
+      "duration_minutes": 60,
+      "coach_name": "Coach Rina",
+      "location": "Studio A",
+      "capacity": 10
+    },
+    {
+      "schedule_id": "20000000-0000-4000-8000-000000000016",
+      "class_name": "Batas As Of Inklusif",
+      "session_type": "GROUP_CLASS",
+      "starts_at": "2026-11-30T12:00:00+07:00",
+      "duration_minutes": 60,
+      "coach_name": "Coach Rina",
+      "location": "Studio A",
+      "capacity": 10
+    },
+    {
+      "schedule_id": "20000000-0000-4000-8000-000000000017",
+      "class_name": "Senam Lansia",
+      "session_type": "GROUP_CLASS",
+      "starts_at": "2026-11-15T07:00:00+07:00",
+      "duration_minutes": 45,
+      "coach_name": "Coach Sari",
+      "location": "Studio A",
+      "capacity": 12
+    },
+    {
+      "schedule_id": "20000000-0000-4000-8000-000000000018",
+      "class_name": "Senam Lansia 2",
+      "session_type": "GROUP_CLASS",
+      "starts_at": "2026-11-18T07:00:00+07:00",
+      "duration_minutes": 45,
+      "coach_name": "Coach Sari",
+      "location": "Studio A",
+      "capacity": 12
+    }
+  ],
+  "bookings": [
+    {
+      "booking_id": "30000000-0000-4000-8000-000000000001",
+      "schedule_id": "20000000-0000-4000-8000-000000000001",
+      "customer_id": "10000000-0000-4000-8000-000000000002",
+      "attendance": "ATTENDED"
+    },
+    {
+      "booking_id": "30000000-0000-4000-8000-000000000002",
+      "schedule_id": "20000000-0000-4000-8000-000000000002",
+      "customer_id": "10000000-0000-4000-8000-000000000002",
+      "attendance": "NO_SHOW"
+    },
+    {
+      "booking_id": "30000000-0000-4000-8000-000000000003",
+      "schedule_id": "20000000-0000-4000-8000-000000000003",
+      "customer_id": "10000000-0000-4000-8000-000000000002",
+      "attendance": "ATTENDED"
+    },
+    {
+      "booking_id": "30000000-0000-4000-8000-000000000004",
+      "schedule_id": "20000000-0000-4000-8000-000000000004",
+      "customer_id": "10000000-0000-4000-8000-000000000002",
+      "attendance": "CANCELLED"
+    },
+    {
+      "booking_id": "30000000-0000-4000-8000-000000000005",
+      "schedule_id": "20000000-0000-4000-8000-000000000005",
+      "customer_id": "10000000-0000-4000-8000-000000000003",
+      "attendance": "ATTENDED"
+    },
+    {
+      "booking_id": "30000000-0000-4000-8000-000000000006",
+      "schedule_id": "20000000-0000-4000-8000-000000000006",
+      "customer_id": "10000000-0000-4000-8000-000000000004",
+      "attendance": "ATTENDED"
+    },
+    {
+      "booking_id": "30000000-0000-4000-8000-000000000007",
+      "schedule_id": "20000000-0000-4000-8000-000000000007",
+      "customer_id": "10000000-0000-4000-8000-000000000004",
+      "attendance": "BOOKED"
+    },
+    {
+      "booking_id": "30000000-0000-4000-8000-000000000008",
+      "schedule_id": "20000000-0000-4000-8000-000000000008",
+      "customer_id": "10000000-0000-4000-8000-000000000004",
+      "attendance": "CANCELLED"
+    },
+    {
+      "booking_id": "30000000-0000-4000-8000-000000000009",
+      "schedule_id": "20000000-0000-4000-8000-000000000009",
+      "customer_id": "10000000-0000-4000-8000-000000000004",
+      "attendance": "BOOKED"
+    },
+    {
+      "booking_id": "30000000-0000-4000-8000-000000000010",
+      "schedule_id": "20000000-0000-4000-8000-000000000010",
+      "customer_id": "10000000-0000-4000-8000-000000000004",
+      "attendance": "CANCELLED"
+    },
+    {
+      "booking_id": "30000000-0000-4000-8000-000000000011",
+      "schedule_id": "20000000-0000-4000-8000-000000000011",
+      "customer_id": "10000000-0000-4000-8000-000000000005",
+      "attendance": "ATTENDED"
+    },
+    {
+      "booking_id": "30000000-0000-4000-8000-000000000012",
+      "schedule_id": "20000000-0000-4000-8000-000000000012",
+      "customer_id": "10000000-0000-4000-8000-000000000006",
+      "attendance": "ATTENDED"
+    },
+    {
+      "booking_id": "30000000-0000-4000-8000-000000000013",
+      "schedule_id": "20000000-0000-4000-8000-000000000013",
+      "customer_id": "10000000-0000-4000-8000-000000000006",
+      "attendance": "ATTENDED"
+    },
+    {
+      "booking_id": "30000000-0000-4000-8000-000000000014",
+      "schedule_id": "20000000-0000-4000-8000-000000000014",
+      "customer_id": "10000000-0000-4000-8000-000000000006",
+      "attendance": "ATTENDED"
+    },
+    {
+      "booking_id": "30000000-0000-4000-8000-000000000015",
+      "schedule_id": "20000000-0000-4000-8000-000000000015",
+      "customer_id": "10000000-0000-4000-8000-000000000006",
+      "attendance": "ATTENDED"
+    },
+    {
+      "booking_id": "30000000-0000-4000-8000-000000000016",
+      "schedule_id": "20000000-0000-4000-8000-000000000016",
+      "customer_id": "10000000-0000-4000-8000-000000000006",
+      "attendance": "ATTENDED"
+    },
+    {
+      "booking_id": "30000000-0000-4000-8000-000000000017",
+      "schedule_id": "20000000-0000-4000-8000-000000000017",
+      "customer_id": "10000000-0000-4000-8000-000000000007",
+      "attendance": "NO_SHOW"
+    },
+    {
+      "booking_id": "30000000-0000-4000-8000-000000000018",
+      "schedule_id": "20000000-0000-4000-8000-000000000018",
+      "customer_id": "10000000-0000-4000-8000-000000000007",
+      "attendance": "CANCELLED"
+    }
+  ],
+  "reminders": [
+    {
+      "reminder_id": "40000000-0000-4000-8000-000000000001",
+      "customer_id": "10000000-0000-4000-8000-000000000002",
+      "schedule_id": "20000000-0000-4000-8000-000000000002",
+      "type": "REMINDER",
+      "status": "NO_RESPONSE",
+      "created_at": "2026-11-05T07:00:00+07:00",
+      "sent_at": "2026-11-05T08:00:00+07:00",
+      "closed_at": "2026-11-05T10:00:00+07:00"
+    },
+    {
+      "reminder_id": "40000000-0000-4000-8000-000000000002",
+      "customer_id": "10000000-0000-4000-8000-000000000002",
+      "schedule_id": "20000000-0000-4000-8000-000000000001",
+      "type": "REMINDER",
+      "status": "RESPONDED",
+      "created_at": "2026-11-24T07:00:00+07:00",
+      "sent_at": "2026-11-24T08:00:00+07:00",
+      "closed_at": "2026-11-24T12:00:00+07:00"
+    },
+    {
+      "reminder_id": "40000000-0000-4000-8000-000000000003",
+      "customer_id": "10000000-0000-4000-8000-000000000003",
+      "schedule_id": "20000000-0000-4000-8000-000000000005",
+      "type": "REMINDER",
+      "status": "RESPONDED",
+      "created_at": "2026-08-01T07:00:00+07:00",
+      "sent_at": "2026-08-01T08:00:00+07:00",
+      "closed_at": "2026-08-01T12:00:00+07:00"
+    },
+    {
+      "reminder_id": "40000000-0000-4000-8000-000000000004",
+      "customer_id": "10000000-0000-4000-8000-000000000003",
+      "schedule_id": "20000000-0000-4000-8000-000000000005",
+      "type": "FOLLOW_UP",
+      "status": "NO_RESPONSE",
+      "created_at": "2026-08-20T07:00:00+07:00",
+      "sent_at": "2026-08-20T08:00:00+07:00",
+      "closed_at": "2026-08-21T08:00:00+07:00"
+    },
+    {
+      "reminder_id": "40000000-0000-4000-8000-000000000005",
+      "customer_id": "10000000-0000-4000-8000-000000000003",
+      "schedule_id": "20000000-0000-4000-8000-000000000005",
+      "type": "FOLLOW_UP",
+      "status": "NO_RESPONSE",
+      "created_at": "2026-09-15T07:00:00+07:00",
+      "sent_at": "2026-09-15T08:00:00+07:00",
+      "closed_at": "2026-09-16T08:00:00+07:00"
+    },
+    {
+      "reminder_id": "40000000-0000-4000-8000-000000000006",
+      "customer_id": "10000000-0000-4000-8000-000000000003",
+      "schedule_id": "20000000-0000-4000-8000-000000000005",
+      "type": "FOLLOW_UP",
+      "status": "NO_RESPONSE",
+      "created_at": "2026-10-10T07:00:00+07:00",
+      "sent_at": "2026-10-10T08:00:00+07:00",
+      "closed_at": "2026-10-11T08:00:00+07:00"
+    },
+    {
+      "reminder_id": "40000000-0000-4000-8000-000000000007",
+      "customer_id": "10000000-0000-4000-8000-000000000004",
+      "schedule_id": "20000000-0000-4000-8000-000000000009",
+      "type": "REMINDER",
+      "status": "SCHEDULED",
+      "created_at": "2026-11-29T07:00:00+07:00",
+      "sent_at": null,
+      "closed_at": null
+    },
+    {
+      "reminder_id": "40000000-0000-4000-8000-000000000008",
+      "customer_id": "10000000-0000-4000-8000-000000000004",
+      "schedule_id": "20000000-0000-4000-8000-000000000008",
+      "type": "REMINDER",
+      "status": "SENT",
+      "created_at": "2026-11-29T07:00:00+07:00",
+      "sent_at": "2026-11-29T08:00:00+07:00",
+      "closed_at": null
+    },
+    {
+      "reminder_id": "40000000-0000-4000-8000-000000000009",
+      "customer_id": "10000000-0000-4000-8000-000000000005",
+      "schedule_id": "20000000-0000-4000-8000-000000000011",
+      "type": "REMINDER",
+      "status": "NO_RESPONSE",
+      "created_at": "2026-11-10T09:00:00+07:00",
+      "sent_at": "2026-11-10T10:00:00+07:00",
+      "closed_at": "2026-11-11T10:00:00+07:00"
+    },
+    {
+      "reminder_id": "40000000-0000-4000-8000-000000000010",
+      "customer_id": "10000000-0000-4000-8000-000000000005",
+      "schedule_id": "20000000-0000-4000-8000-000000000011",
+      "type": "FOLLOW_UP",
+      "status": "RESPONDED",
+      "created_at": "2026-11-29T09:00:00+07:00",
+      "sent_at": "2026-11-29T10:00:00+07:00",
+      "closed_at": "2026-12-01T09:00:00+07:00"
+    },
+    {
+      "reminder_id": "40000000-0000-4000-8000-000000000011",
+      "customer_id": "10000000-0000-4000-8000-000000000006",
+      "schedule_id": "20000000-0000-4000-8000-000000000012",
+      "type": "REMINDER",
+      "status": "RESPONDED",
+      "created_at": "2026-09-01T11:00:00+07:00",
+      "sent_at": "2026-09-01T12:00:00+07:00",
+      "closed_at": "2026-09-01T13:00:00+07:00"
+    },
+    {
+      "reminder_id": "40000000-0000-4000-8000-000000000012",
+      "customer_id": "10000000-0000-4000-8000-000000000006",
+      "schedule_id": "20000000-0000-4000-8000-000000000016",
+      "type": "REMINDER",
+      "status": "RESPONDED",
+      "created_at": "2026-09-01T11:00:00+07:00",
+      "sent_at": "2026-09-01T12:00:01+07:00",
+      "closed_at": "2026-11-30T12:00:00+07:00"
+    }
+  ],
+  "expected": {
+    "10000000-0000-4000-8000-000000000001": {
+      "days_since_last_visit": 365,
+      "visits_30d": 0,
+      "visits_90d": 0,
+      "no_show_rate_90d": 0.0,
+      "cancel_rate_90d": 0.0,
+      "reminders_sent_90d": 0,
+      "response_rate_90d": 0.0,
+      "consecutive_no_response": 0,
+      "tenure_days": 425
+    },
+    "10000000-0000-4000-8000-000000000002": {
+      "days_since_last_visit": 5,
+      "visits_30d": 1,
+      "visits_90d": 2,
+      "no_show_rate_90d": 0.3333333333333333,
+      "cancel_rate_90d": 0.25,
+      "reminders_sent_90d": 2,
+      "response_rate_90d": 0.5,
+      "consecutive_no_response": 0,
+      "tenure_days": 182
+    },
+    "10000000-0000-4000-8000-000000000003": {
+      "days_since_last_visit": 107,
+      "visits_30d": 0,
+      "visits_90d": 0,
+      "no_show_rate_90d": 0.0,
+      "cancel_rate_90d": 0.0,
+      "reminders_sent_90d": 2,
+      "response_rate_90d": 0.0,
+      "consecutive_no_response": 3,
+      "tenure_days": 274
+    },
+    "10000000-0000-4000-8000-000000000004": {
+      "days_since_last_visit": 10,
+      "visits_30d": 1,
+      "visits_90d": 1,
+      "no_show_rate_90d": 0.0,
+      "cancel_rate_90d": 0.5,
+      "reminders_sent_90d": 1,
+      "response_rate_90d": 0.0,
+      "consecutive_no_response": 0,
+      "tenure_days": 90
+    },
+    "10000000-0000-4000-8000-000000000005": {
+      "days_since_last_visit": 1,
+      "visits_30d": 1,
+      "visits_90d": 1,
+      "no_show_rate_90d": 0.0,
+      "cancel_rate_90d": 0.0,
+      "reminders_sent_90d": 2,
+      "response_rate_90d": 0.0,
+      "consecutive_no_response": 1,
+      "tenure_days": 121
+    },
+    "10000000-0000-4000-8000-000000000006": {
+      "days_since_last_visit": 0,
+      "visits_30d": 2,
+      "visits_90d": 4,
+      "no_show_rate_90d": 0.0,
+      "cancel_rate_90d": 0.0,
+      "reminders_sent_90d": 1,
+      "response_rate_90d": 1.0,
+      "consecutive_no_response": 0,
+      "tenure_days": 152
+    },
+    "10000000-0000-4000-8000-000000000007": {
+      "days_since_last_visit": 20,
+      "visits_30d": 0,
+      "visits_90d": 0,
+      "no_show_rate_90d": 1.0,
+      "cancel_rate_90d": 0.5,
+      "reminders_sent_90d": 0,
+      "response_rate_90d": 0.0,
+      "consecutive_no_response": 0,
+      "tenure_days": 20
+    }
+  }
+}
