@@ -1,0 +1,15 @@
+{
+  "customer": {
+    "name": "Siti Aminah",
+    "segment": "LANSIA"
+  },
+  "schedule": {
+    "class_name": "Senam Sehat Pagi",
+    "date": "2026-12-08",
+    "time": "07:00",
+    "location": "Studio A",
+    "coach_name": "Coach Sari"
+  },
+  "priority": "HIGH",
+  "message_type": "REMINDER"
+}

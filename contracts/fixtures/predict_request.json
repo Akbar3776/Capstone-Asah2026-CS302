@@ -1,0 +1,46 @@
+{
+  "customers": [
+    {
+      "customer_id": "10000000-0000-4000-8000-000000000001",
+      "features": {
+        "days_since_last_visit": 45,
+        "visits_30d": 0,
+        "visits_90d": 1,
+        "no_show_rate_90d": 0.5,
+        "cancel_rate_90d": 0.0,
+        "reminders_sent_90d": 3,
+        "response_rate_90d": 0.0,
+        "consecutive_no_response": 3,
+        "tenure_days": 180
+      }
+    },
+    {
+      "customer_id": "10000000-0000-4000-8000-000000000002",
+      "features": {
+        "days_since_last_visit": 12,
+        "visits_30d": 2,
+        "visits_90d": 5,
+        "no_show_rate_90d": 0.166667,
+        "cancel_rate_90d": 0.142857,
+        "reminders_sent_90d": 2,
+        "response_rate_90d": 0.5,
+        "consecutive_no_response": 1,
+        "tenure_days": 120
+      }
+    },
+    {
+      "customer_id": "10000000-0000-4000-8000-000000000003",
+      "features": {
+        "days_since_last_visit": 2,
+        "visits_30d": 6,
+        "visits_90d": 18,
+        "no_show_rate_90d": 0.0,
+        "cancel_rate_90d": 0.05,
+        "reminders_sent_90d": 4,
+        "response_rate_90d": 1.0,
+        "consecutive_no_response": 0,
+        "tenure_days": 240
+      }
+    }
+  ]
+}

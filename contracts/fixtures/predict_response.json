@@ -1,0 +1,32 @@
+{
+  "model_version": "rf-v1.0.0",
+  "predictions": [
+    {
+      "customer_id": "10000000-0000-4000-8000-000000000001",
+      "label": "HIGH",
+      "probabilities": {
+        "LOW": 0.05,
+        "MEDIUM": 0.15,
+        "HIGH": 0.8
+      }
+    },
+    {
+      "customer_id": "10000000-0000-4000-8000-000000000002",
+      "label": "MEDIUM",
+      "probabilities": {
+        "LOW": 0.2,
+        "MEDIUM": 0.65,
+        "HIGH": 0.15
+      }
+    },
+    {
+      "customer_id": "10000000-0000-4000-8000-000000000003",
+      "label": "LOW",
+      "probabilities": {
+        "LOW": 0.85,
+        "MEDIUM": 0.12,
+        "HIGH": 0.03
+      }
+    }
+  ]
+}
