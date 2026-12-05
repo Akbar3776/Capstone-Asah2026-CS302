@@ -4,6 +4,8 @@ from contextlib import asynccontextmanager
 from typing import Annotated, cast
 
 from app.config import Settings, get_settings
+from app.draft.models import GenerateDraftRequest, GenerateDraftResponse
+from app.draft.service import DraftService
 from app.predictor import PriorityPredictor, load_predictor
 from app.schemas import PredictRequest, PredictResponse
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
@@ -41,6 +43,12 @@ def require_api_key(
         )
 
 
+def get_draft_service(
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> DraftService:
+    return DraftService(settings=settings)
+
+
 @app.get("/health")
 def health(request: Request) -> dict[str, object]:
     predictor = cast(PriorityPredictor | None, getattr(request.app.state, "predictor", None))
@@ -70,3 +78,15 @@ def predict(request: Request, payload: PredictRequest) -> PredictResponse:
         model_version=predictor.model_version,
         predictions=predictions,
     )
+
+
+@app.post(
+    "/generate-draft",
+    response_model=GenerateDraftResponse,
+    dependencies=[Depends(require_api_key)],
+)
+def generate_draft(
+    payload: GenerateDraftRequest,
+    draft_service: Annotated[DraftService, Depends(get_draft_service)],
+) -> GenerateDraftResponse:
+    return draft_service.generate(payload)

@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     AI_SERVICE_API_KEY: str = ""
     MODEL_PATH: Path = Path("models/model.joblib")
     GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     GEMINI_TIMEOUT_S: float = 6.0
     DRAFT_TOTAL_BUDGET_S: float = 15.0
     DRAFT_ENABLE_GEMINI: bool = True
