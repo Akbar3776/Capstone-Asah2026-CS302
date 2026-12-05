@@ -25,3 +25,21 @@ Prototype web admin untuk membantu tim admin Gymnasyum mengelola customer, jadwa
 ## Menjalankan lokal
 
 > Bagian ini diisi bertahap seiring scaffold layanan (`ml/`, `ai-service/`, `backend/`, `web/`) dan database lokal selesai dibuat.
+
+## Kontribusi
+
+### Setup hook lokal (sekali per clone)
+
+```bash
+npm ci && git config core.hooksPath .githooks
+```
+
+### Aturan Git & Conventional Commits
+
+- **Format pesan commit:** `<type>(<scope>): <deskripsi>` dengan footer wajib `Refs: Txx` (tambahkan `#<issue>` bila ada).
+- **`type` yang diizinkan:** `feat`, `fix`, `test`, `docs`, `refactor`, `perf`, `build`, `ci`, `chore`, `style`, `revert`.
+- **`scope` yang diizinkan (opsional):** `ml`, `data`, `ai`, `backend`, `web`, `contracts`, `scripts`, `ci`, `docs`, `tasks`, `repo`.
+- **`deskripsi`:** Bahasa Indonesia, diawali huruf kecil, kalimat perintah (mis. "tambah", "perbaiki", "ubah"), tanpa titik di akhir, panjang header ≤72 karakter.
+- **Branch & PR:** gunakan branch `<type>/<Txx>-<slug>` (satu PR per task). Judul PR **harus** sama dengan header Conventional Commit karena repo memakai squash merge dengan judul PR sebagai pesan commit.
+- Jangan pernah menggunakan `git commit --no-verify`.
+
