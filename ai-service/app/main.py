@@ -1,10 +1,27 @@
 import secrets
-from typing import Annotated
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Annotated, cast
 
 from app.config import Settings, get_settings
-from fastapi import Depends, FastAPI, Header, HTTPException, status
+from app.predictor import PriorityPredictor, load_predictor
+from app.schemas import PredictRequest, PredictResponse
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
 
-app = FastAPI(title="Gymnasyum AI Service", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    settings_provider = application.dependency_overrides.get(get_settings, get_settings)
+    settings = settings_provider()
+    application.state.predictor = load_predictor(settings.MODEL_PATH)
+    try:
+        yield
+    finally:
+        application.state.predictor = None
+
+
+app = FastAPI(title="Gymnasyum AI Service", version="0.1.0", lifespan=lifespan)
+app.state.predictor = None
 
 
 def require_api_key(
@@ -25,9 +42,31 @@ def require_api_key(
 
 
 @app.get("/health")
-def health() -> dict[str, object]:
+def health(request: Request) -> dict[str, object]:
+    predictor = cast(PriorityPredictor | None, getattr(request.app.state, "predictor", None))
+    if predictor is None:
+        return {
+            "status": "ok",
+            "model_loaded": False,
+            "model_version": None,
+        }
     return {
         "status": "ok",
-        "model_loaded": False,
-        "model_version": None,
+        "model_loaded": True,
+        "model_version": predictor.model_version,
     }
+
+
+@app.post("/predict", response_model=PredictResponse, dependencies=[Depends(require_api_key)])
+def predict(request: Request, payload: PredictRequest) -> PredictResponse:
+    predictor = cast(PriorityPredictor | None, getattr(request.app.state, "predictor", None))
+    if predictor is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Model klasifikasi belum tersedia.",
+        )
+    predictions = predictor.predict(payload.customers)
+    return PredictResponse(
+        model_version=predictor.model_version,
+        predictions=predictions,
+    )
