@@ -3,7 +3,14 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["generated/", "dist/", "coverage/", "eslint.config.js"],
+    ignores: [
+      "generated/",
+      "dist/",
+      "coverage/",
+      "eslint.config.js",
+      "prisma.config.ts",
+      "vitest.config.ts",
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
