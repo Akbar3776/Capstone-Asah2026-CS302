@@ -17,4 +17,5 @@ web/test-results/
 data/processed/
 data/cleaned/
 backend/generated/
+logs/
 *.egg-info/
