@@ -348,7 +348,7 @@ Query parameter standar untuk daftar: `?page=1&pageSize=20` (`page >= 1`, `pageS
   ```json
   {
     "content": "Selamat pagi Bapak/Ibu Siti Aminah...",
-    "source": "GEMINI",
+    "source": "GEMINI", // "GEMINI" | "TEMPLATE"
     "fallbackReason": null
   }
   ```
