@@ -33,11 +33,24 @@ export function CustomersPage() {
   const page = Math.max(1, Number(searchParams.get("page") ?? "1") || 1);
 
   const [searchInput, setSearchInput] = useState(qParam);
+  const [needsFollowUpInput, setNeedsFollowUpInput] = useState(needsFollowUp);
+  const [prevNeedsFollowUp, setPrevNeedsFollowUp] = useState(needsFollowUp);
+  if (needsFollowUp !== prevNeedsFollowUp) {
+    setPrevNeedsFollowUp(needsFollowUp);
+    setNeedsFollowUpInput(needsFollowUp);
+  }
   const [formOpen, setFormOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<CustomerListItem | null>(null);
   const [deletingCustomer, setDeletingCustomer] = useState<CustomerListItem | null>(null);
   const debounceRef = useRef<number | null>(null);
+  const searchParamsRef = useRef(searchParams);
+  const setSearchParamsRef = useRef(setSearchParams);
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    searchParamsRef.current = searchParams;
+    setSearchParamsRef.current = setSearchParams;
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
     return () => {
@@ -53,19 +66,19 @@ export function CustomersPage() {
       window.clearTimeout(debounceRef.current);
     }
     debounceRef.current = window.setTimeout(() => {
-      const next = new URLSearchParams(searchParams);
+      const next = new URLSearchParams(searchParamsRef.current);
       if (value.trim()) {
         next.set("q", value.trim());
       } else {
         next.delete("q");
       }
       next.delete("page");
-      setSearchParams(next, { replace: true });
+      setSearchParamsRef.current(next, { replace: true });
     }, 300);
   }
 
   function updateFilter(key: string, value: string | boolean) {
-    const next = new URLSearchParams(searchParams);
+    const next = new URLSearchParams(searchParamsRef.current);
     if (value === "" || value === false) {
       next.delete(key);
     } else {
@@ -74,7 +87,7 @@ export function CustomersPage() {
     if (key !== "page") {
       next.delete("page");
     }
-    setSearchParams(next);
+    setSearchParamsRef.current(next);
   }
 
   const query = useQuery({
@@ -194,8 +207,12 @@ export function CustomersPage() {
             <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-text">
               <input
                 type="checkbox"
-                checked={needsFollowUp}
-                onChange={(e) => updateFilter("needsFollowUp", e.target.checked)}
+                checked={needsFollowUpInput}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setNeedsFollowUpInput(checked);
+                  updateFilter("needsFollowUp", checked);
+                }}
                 className="h-4 w-4 rounded border-border"
               />
               <span>Perlu follow-up</span>

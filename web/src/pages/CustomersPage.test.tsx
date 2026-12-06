@@ -139,4 +139,33 @@ describe("CustomersPage", () => {
     await user.click(screen.getByRole("button", { name: /Coba lagi/i }));
     expect(await screen.findByText("Belum ada customer")).toBeInTheDocument();
   });
+
+  it("preserves both search query and Perlu follow-up toggle when used together", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiModule, "apiFetch").mockImplementation((path: string) => {
+      if (path === "/api/auth/me") {
+        return Promise.resolve({
+          admin: { id: "a1", email: "admin@gym.local", name: "Admin" },
+        });
+      }
+      return Promise.resolve({
+        data: [],
+        pagination: { page: 1, pageSize: 20, totalItems: 0, totalPages: 0 },
+      });
+    });
+
+    renderCustomersPage();
+    await screen.findByText("Belum ada customer");
+
+    await user.type(screen.getByLabelText("Cari nama atau telepon"), "Budi");
+    const checkbox = screen.getByLabelText("Perlu follow-up") as HTMLInputElement;
+    await user.click(checkbox);
+
+    expect(checkbox.checked).toBe(true);
+    await waitFor(() => {
+      const search = screen.getByTestId("location-search").textContent ?? "";
+      expect(search).toContain("q=Budi");
+      expect(search).toContain("needsFollowUp=true");
+    });
+  });
 });
