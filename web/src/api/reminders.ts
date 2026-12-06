@@ -1,8 +1,42 @@
 import { apiFetch } from "../lib/api.ts";
-import type { PaginationMeta } from "./customers.ts";
+import type { PaginationMeta, Segment } from "./customers.ts";
+import type { DraftRecord } from "./drafts.ts";
+import type { ScheduleRecord } from "./schedules.ts";
 
 export type ReminderType = "REMINDER" | "FOLLOW_UP";
 export type ReminderStatus = "SCHEDULED" | "SENT" | "RESPONDED" | "NO_RESPONSE";
+
+export interface ReminderStatusEvent {
+  id: string;
+  fromStatus: ReminderStatus | null;
+  toStatus: ReminderStatus;
+  changedAt: string;
+  changedByAdmin: { id: string; name: string } | null;
+}
+
+export interface ReminderDetailResponse {
+  reminder: {
+    id: string;
+    customerId: string;
+    scheduleId: string;
+    type: ReminderType;
+    status: ReminderStatus;
+    sentAt: string | null;
+    closedAt: string | null;
+    createdAt: string;
+  };
+  customer: {
+    id: string;
+    name: string;
+    phone: string;
+    segment: Segment;
+    remainingSessions: number;
+    joinedAt: string;
+  };
+  schedule: ScheduleRecord;
+  draft: DraftRecord | null;
+  events: ReminderStatusEvent[];
+}
 
 export interface ReminderListItem {
   id: string;
@@ -67,4 +101,21 @@ export function deleteReminder(id: string): Promise<void> {
   return apiFetch<void>(`/api/reminders/${id}`, {
     method: "DELETE",
   });
+}
+
+export function getReminder(id: string): Promise<ReminderDetailResponse> {
+  return apiFetch<ReminderDetailResponse>(`/api/reminders/${id}`);
+}
+
+export function changeReminderStatus(
+  id: string,
+  to: ReminderStatus,
+): Promise<{ reminder: ReminderDetailResponse["reminder"]; events: ReminderStatusEvent[] }> {
+  return apiFetch<{ reminder: ReminderDetailResponse["reminder"]; events: ReminderStatusEvent[] }>(
+    `/api/reminders/${id}/status`,
+    {
+      method: "POST",
+      body: JSON.stringify({ to }),
+    },
+  );
 }
