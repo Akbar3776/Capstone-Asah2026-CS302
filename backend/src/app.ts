@@ -1,3 +1,4 @@
+import path from "node:path";
 import cookieParser from "cookie-parser";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
@@ -104,6 +105,23 @@ export function createApp(options?: AppOptions): Express {
     options?.configureRoutes?.(app, { prisma: resolvedPrisma, env: resolvedEnv });
   } else {
     options?.configureRoutes?.(app);
+  }
+
+  const webDistDir = resolvedEnv?.WEB_DIST_DIR;
+  if (webDistDir !== undefined) {
+    const indexHtmlPath = path.join(webDistDir, "index.html");
+    app.use(express.static(webDistDir));
+    app.use((req: Request, res: Response, next: NextFunction) => {
+      if (req.method !== "GET" || req.path === "/api" || req.path.startsWith("/api/")) {
+        next();
+        return;
+      }
+      res.sendFile(indexHtmlPath, (err) => {
+        if (err) {
+          next(err);
+        }
+      });
+    });
   }
 
   app.use((_req: Request, res: Response) => {
