@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -63,9 +63,10 @@ describe("DashboardPage", () => {
     renderDashboard();
 
     expect(await screen.findByRole("heading", { name: "Dashboard Ringkasan" })).toBeInTheDocument();
-    expect(
-      await screen.findByRole("heading", { name: "Ringkasan Status Reminder" }),
-    ).toBeInTheDocument();
+    const statusHeading = await screen.findByRole("heading", { name: "Ringkasan Status Reminder" });
+    const statusSection = statusHeading.closest("section");
+    expect(statusSection).not.toBeNull();
+    expect(within(statusSection!).getByText(/semua waktu/i)).toBeInTheDocument();
 
     expect(screen.getByText("14")).toBeInTheDocument();
     expect(screen.getByText("5")).toBeInTheDocument();
@@ -77,12 +78,20 @@ describe("DashboardPage", () => {
     expect(screen.getByText("20 (20%)")).toBeInTheDocument();
     expect(screen.getByText("5 (5%)")).toBeInTheDocument();
 
+    const weeklyHeading = screen.getByRole("heading", { name: "Tingkat Respons per Minggu" });
+    const weeklySection = weeklyHeading.closest("section");
+    expect(weeklySection).not.toBeNull();
+
+    expect(within(weeklySection!).getByText("Pekan 23–29 Nov 2026")).toBeInTheDocument();
+    expect(within(weeklySection!).getByText("Pekan 30 Nov–6 Des 2026")).toBeInTheDocument();
+    expect(screen.queryByText(/Minggu Senin/i)).not.toBeInTheDocument();
+
     expect(screen.getByText("75%")).toBeInTheDocument();
     expect(screen.getByText("12 / 16 direspons")).toBeInTheDocument();
     expect(screen.getByText("—")).toBeInTheDocument();
     expect(screen.getByText("0 / 0 direspons")).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText("Rentang waktu"), "12");
+    await user.selectOptions(within(weeklySection!).getByLabelText("Rentang waktu"), "12");
     await waitFor(() => {
       expect(apiMock).toHaveBeenCalledWith("/api/dashboard/summary?weeks=12");
     });

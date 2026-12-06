@@ -58,6 +58,7 @@ test.describe.serial("fitur tambahan Phase 7", () => {
     const statusSection = page.locator("section", {
       has: page.getByRole("heading", { name: "Ringkasan Status Reminder" }),
     });
+    await expect(statusSection).toContainText(/semua waktu/i);
     for (const [label, count] of [
       ["Terjadwal", summary8.remindersByStatus.SCHEDULED],
       ["Terkirim", summary8.remindersByStatus.SENT],
@@ -90,6 +91,8 @@ test.describe.serial("fitur tambahan Phase 7", () => {
     const weeklySection = page.locator("section", {
       has: page.getByRole("heading", { name: "Tingkat Respons per Minggu" }),
     });
+    await expect(weeklySection).toContainText(/Pekan \d+/);
+    await expect(weeklySection).not.toContainText("Minggu Senin");
     const lastWeek8 = summary8.weeklyResponseRate.at(-1);
     expect(lastWeek8).toBeTruthy();
     if (lastWeek8) {
@@ -115,7 +118,7 @@ test.describe.serial("fitur tambahan Phase 7", () => {
       });
     });
 
-    await page.getByLabel("Rentang waktu").selectOption("4");
+    await weeklySection.getByLabel("Rentang waktu").selectOption("4");
     await expect(page.locator(".animate-pulse")).toHaveCount(0);
     await expect(weeklySection).toContainText("0 / 0 direspons");
     await expect(weeklySection.getByText("—").first()).toBeVisible();
