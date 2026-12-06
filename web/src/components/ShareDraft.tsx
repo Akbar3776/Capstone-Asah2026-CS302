@@ -63,7 +63,7 @@ export function ShareDraft({ phone, draft }: ShareDraftProps) {
         <div>
           <h2 className="text-lg font-bold text-text">Kirim Pesan</h2>
           <p className="mt-1 text-xs text-muted">
-            Kirim pesan secara manual lewat WhatsApp, lalu klik &ldquo;Tandai Terkirim&rdquo;
+            Buka WhatsApp atau salin teks untuk mengirim pesan, lalu klik &ldquo;Tandai Terkirim&rdquo;
             setelah terkirim.
           </p>
         </div>
