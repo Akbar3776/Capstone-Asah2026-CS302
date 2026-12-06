@@ -235,7 +235,7 @@ export function RemindersPage() {
 
   const effectiveFrom = fromDate
     ? `${fromDate}T00:00:00.000+07:00`
-    : showPast
+    : showPast || status === "SENT"
       ? undefined
       : `${toDateKeyWib(new Date())}T00:00:00.000+07:00`;
 

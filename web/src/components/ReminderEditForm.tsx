@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { updateReminder, type ReminderType } from "../api/reminders.ts";
 import { listSchedules } from "../api/schedules.ts";
 import { ApiError } from "../lib/api.ts";
+import { formatTanggalJam } from "../lib/format.ts";
 import { Button, Field } from "./ui.tsx";
 
 interface ReminderEditFormProps {
@@ -98,7 +99,7 @@ export function ReminderEditForm({
               >
                 {(schedulesQuery.data?.data ?? []).map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.className} — {s.date} {s.time} WIB
+                    {s.className} — {formatTanggalJam(s.startsAt)}
                   </option>
                 ))}
               </select>
