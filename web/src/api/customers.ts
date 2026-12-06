@@ -58,6 +58,23 @@ export const SEGMENT_LABELS: Record<Segment, string> = {
   UMUM: "Umum",
 };
 
+export interface CustomerRecord {
+  id: string;
+  name: string;
+  phone: string;
+  segment: Segment;
+  remainingSessions: number;
+  joinedAt: string;
+}
+
+export interface CustomerPayload {
+  name: string;
+  phone: string;
+  segment: Segment;
+  remainingSessions: number;
+  joinedAt?: string;
+}
+
 export function listCustomers(params: CustomerQueryParams = {}): Promise<CustomerListResponse> {
   const search = new URLSearchParams();
   if (params.q) search.set("q", params.q);
@@ -70,4 +87,27 @@ export function listCustomers(params: CustomerQueryParams = {}): Promise<Custome
   if (params.pageSize) search.set("pageSize", String(params.pageSize));
   const qs = search.toString();
   return apiFetch<CustomerListResponse>(qs ? `/api/customers?${qs}` : "/api/customers");
+}
+
+export function createCustomer(payload: CustomerPayload): Promise<{ customer: CustomerRecord }> {
+  return apiFetch<{ customer: CustomerRecord }>("/api/customers", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateCustomer(
+  id: string,
+  payload: Partial<CustomerPayload>,
+): Promise<{ customer: CustomerRecord }> {
+  return apiFetch<{ customer: CustomerRecord }>(`/api/customers/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteCustomer(id: string): Promise<void> {
+  return apiFetch<void>(`/api/customers/${id}`, {
+    method: "DELETE",
+  });
 }
