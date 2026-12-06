@@ -14,7 +14,14 @@ import { AppShell } from "../components/AppShell.tsx";
 import { usePriorityRefresh } from "../api/priorities.ts";
 import { CustomerForm } from "../components/CustomerForm.tsx";
 import { PriorityBadge } from "../components/PriorityBadge.tsx";
-import { Button, ConfirmDialog, EmptyState, ErrorState, Skeleton } from "../components/ui.tsx";
+import {
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  Pagination,
+  Skeleton,
+} from "../components/ui.tsx";
 import { formatTanggal } from "../lib/format.ts";
 
 const REMINDER_STATUS_LABELS: Record<string, string> = {
@@ -347,29 +354,13 @@ export function CustomersPage() {
               </table>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
-              <p>
-                Halaman {query.data.pagination.page} dari{" "}
-                {Math.max(1, query.data.pagination.totalPages)} (
-                {query.data.pagination.totalItems} customer)
-              </p>
-              <div className="flex gap-2">
-                <Button
-                  variant="secondary"
-                  disabled={page <= 1}
-                  onClick={() => updateFilter("page", String(page - 1))}
-                >
-                  Sebelumnya
-                </Button>
-                <Button
-                  variant="secondary"
-                  disabled={page >= query.data.pagination.totalPages}
-                  onClick={() => updateFilter("page", String(page + 1))}
-                >
-                  Berikutnya
-                </Button>
-              </div>
-            </div>
+            <Pagination
+              page={query.data.pagination.page}
+              totalPages={query.data.pagination.totalPages}
+              totalItems={query.data.pagination.totalItems}
+              itemLabel="customer"
+              onPageChange={(nextPage) => updateFilter("page", String(nextPage))}
+            />
           </>
         )}
       </div>

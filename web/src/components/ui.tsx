@@ -261,3 +261,48 @@ export function ConfirmDialog({
     </dialog>
   );
 }
+
+export interface PaginationProps {
+  page: number;
+  totalPages: number;
+  totalItems: number;
+  itemLabel: string;
+  onPageChange: (nextPage: number) => void;
+}
+
+export function Pagination({
+  page,
+  totalPages,
+  totalItems,
+  itemLabel,
+  onPageChange,
+}: PaginationProps) {
+  if (totalItems <= 0) {
+    return null;
+  }
+  const safeTotalPages = Math.max(1, totalPages);
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
+      <p>
+        Halaman {page} dari {safeTotalPages} ({totalItems} {itemLabel})
+      </p>
+      <div className="flex gap-2">
+        <Button
+          variant="secondary"
+          disabled={page <= 1}
+          onClick={() => onPageChange(page - 1)}
+        >
+          Sebelumnya
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={page >= safeTotalPages}
+          onClick={() => onPageChange(page + 1)}
+        >
+          Berikutnya
+        </Button>
+      </div>
+    </div>
+  );
+}

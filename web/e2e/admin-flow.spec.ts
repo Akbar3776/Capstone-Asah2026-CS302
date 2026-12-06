@@ -63,7 +63,7 @@ test.describe.serial("alur admin Phase 4", () => {
 
     await page.getByRole("button", { name: "Tambah jadwal" }).first().click();
     await page.getByLabel("Nama kelas").fill(scheduleTitle);
-    await page.getByLabel("Tanggal").fill(futureWibDate(1));
+    await page.getByLabel("Tanggal", { exact: true }).fill(futureWibDate(1));
     await page.getByLabel("Jam (WIB)").fill("07:00");
     await page.getByLabel("Pelatih").fill("Coach Sari");
     await page.getByLabel("Lokasi").fill("Studio A");
@@ -190,7 +190,7 @@ test.describe.serial("alur admin Phase 4", () => {
     await expect(
       page.getByText(/Draft reminder yang belum dikirim akan ditandai perlu diperbarui/i),
     ).toBeVisible();
-    await page.getByLabel("Tanggal").fill(futureWibDate(2));
+    await page.getByLabel("Tanggal", { exact: true }).fill(futureWibDate(2));
     await page.getByLabel("Jam (WIB)").fill("09:00");
     await page.getByRole("button", { name: "Simpan" }).click();
 

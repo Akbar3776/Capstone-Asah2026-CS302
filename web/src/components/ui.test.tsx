@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../auth/AuthProvider.tsx";
 import { AppShell } from "./AppShell.tsx";
-import { Button, ConfirmDialog, EmptyState, ErrorState, Field, Skeleton } from "./ui.tsx";
+import { Button, ConfirmDialog, EmptyState, ErrorState, Field, Pagination, Skeleton } from "./ui.tsx";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -120,5 +120,52 @@ describe("UI primitives & AppShell", () => {
       "/api/auth/logout",
       expect.objectContaining({ method: "POST" }),
     );
+  });
+
+  it("Pagination renders label, disables boundary buttons, calls onPageChange, and hides when empty", async () => {
+    const onPageChange = vi.fn();
+    const user = userEvent.setup();
+
+    const { rerender } = render(
+      <Pagination
+        page={1}
+        totalPages={3}
+        totalItems={45}
+        itemLabel="jadwal"
+        onPageChange={onPageChange}
+      />,
+    );
+
+    expect(screen.getByText("Halaman 1 dari 3 (45 jadwal)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sebelumnya" })).toBeDisabled();
+    const nextBtn = screen.getByRole("button", { name: "Berikutnya" });
+    expect(nextBtn).toBeEnabled();
+    await user.click(nextBtn);
+    expect(onPageChange).toHaveBeenCalledWith(2);
+
+    rerender(
+      <Pagination
+        page={3}
+        totalPages={3}
+        totalItems={45}
+        itemLabel="jadwal"
+        onPageChange={onPageChange}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Sebelumnya" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Berikutnya" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Sebelumnya" }));
+    expect(onPageChange).toHaveBeenCalledWith(2);
+
+    rerender(
+      <Pagination
+        page={1}
+        totalPages={0}
+        totalItems={0}
+        itemLabel="jadwal"
+        onPageChange={onPageChange}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Berikutnya" })).not.toBeInTheDocument();
   });
 });
