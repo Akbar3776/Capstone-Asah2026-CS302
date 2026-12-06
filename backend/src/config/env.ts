@@ -1,3 +1,5 @@
+import { existsSync, statSync } from "node:fs";
+import path from "node:path";
 import { z } from "zod";
 
 export const envSchema = z.object({
@@ -14,6 +16,10 @@ export const envSchema = z.object({
   AI_SERVICE_API_KEY: z.string().min(1),
   AI_PREDICT_TIMEOUT_MS: z.coerce.number().int().min(100).default(5000),
   AI_DRAFT_TIMEOUT_MS: z.coerce.number().int().min(100).default(25000),
+  WEB_DIST_DIR: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.string().min(1).optional(),
+  ),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -26,5 +32,17 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     );
     throw new Error(`Konfigurasi environment tidak valid: ${keys.join(", ")}`);
   }
+
+  const webDistDir = result.data.WEB_DIST_DIR;
+  if (webDistDir !== undefined) {
+    if (!path.isAbsolute(webDistDir)) {
+      throw new Error("Konfigurasi environment tidak valid: WEB_DIST_DIR harus berupa path absolut.");
+    }
+    const indexPath = path.join(webDistDir, "index.html");
+    if (!existsSync(indexPath) || !statSync(indexPath).isFile()) {
+      throw new Error("Konfigurasi environment tidak valid: WEB_DIST_DIR wajib berisi index.html.");
+    }
+  }
+
   return result.data;
 }
