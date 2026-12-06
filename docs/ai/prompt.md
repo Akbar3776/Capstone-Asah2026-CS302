@@ -110,9 +110,9 @@ Setiap baris pada `ai-service/eval/results.csv` dinilai berdasarkan:
 |---|---|---|---|
 | **Run v1 (2026-12-06)** | `29` `gemini` / `1` `template` (`check_failed`), cek otomatis `30/30` | Draft Gemini masih menyisipkan waktu relatif seperti `"besok"` (`CASE-01`), `"minggu ini"` (`CASE-12`), dan salam berbasis jam `"Selamat pagi"` (`CASE-03`) padahal model tidak mengetahui waktu pengiriman pesan | Diperbarui ke **Prompt v2**: melarang kata waktu relatif & salam berbasis jam (wajib `"Halo <sapaan> <nama>"`), serta menambahkan aturan `relative_time` di `check_draft` |
 | **Dry-run v2 (2026-12-06)** | `30` `template` (mode `--dry-run`), `jadwal_benar=30/30`, `panjang_ok=30/30`, `relative_time_rejects=0` | Seluruh template cadangan lolos `check_draft` | — |
-| **Run v2 Gemini (2026-12-06)** | **`30` `gemini` / `0` `template`**, `jadwal_benar=30/30`, `panjang_ok=30/30`, **`relative_time_rejects=0`** (0 draft Gemini tertolak `relative_time`) | Tidak ada lagi kata waktu relatif atau salam berbasis jam di ke-30 output Gemini | Siap untuk penilaian manual rubrik manusia di `ai-service/eval/results.csv` |
+| **Run v2 Gemini (2026-12-06)** | **`30` `gemini` / `0` `template`**, `jadwal_benar=30/30`, `panjang_ok=30/30`, **`relative_time_rejects=0`** (0 draft Gemini tertolak `relative_time`), **`lulus=30/30`** (`sopan=30/30`, `ringkas=30/30`, `nada_sesuai=30/30`) | Tidak ada lagi kata waktu relatif atau salam berbasis jam di ke-30 output Gemini; ambang ≥ 27/30 (90%) tercapai | Lulus evaluasi rubrik manusia (100%) |
 
-- **Status penilaian manual:** kolom `sopan`, `ringkas`, `nada_sesuai`, `lulus` di `ai-service/eval/results.csv` menunggu **penilaian rubrik manusia** sebelum `T26` dicentang `[x]`.
+- **Status penilaian manual:** seluruh 30 sampel pada `ai-service/eval/results.csv` telah dinilai manusia (`sopan=True`, `ringkas=True`, `nada_sesuai=True`, `lulus=True` → **30/30 lulus**).
 
 ---
 
@@ -121,3 +121,4 @@ Setiap baris pada `ai-service/eval/results.csv` dinilai berdasarkan:
 1. **Data & gaya bahasa asumsi (Q-19):** gaya bahasa per segmen belum divalidasi langsung oleh admin/pemilik Gymnasyum.
 2. **Ketergantungan kuota & ketersediaan Gemini:** saat kuota habis atau jaringan bermasalah, sistem jatuh kembali ke template cadangan yang lebih kaku namun dijamin valid secara jadwal.
 3. **Pengendalian admin wajib (`X-6`):** draft hasil AI tetap berstatus rekomendasi dan wajib ditinjau/disunting admin sebelum dikirim manual via WhatsApp.
+4. **Kualitas minor penulisan pada output LLM (temuan evaluasi v2):** pada penilaian 30 sampel ditemukan salah ketik nama brand `"Gymansyum"` (`CASE-24`) serta beberapa draft yang mencampur pronomina `"Anda"` dengan sapaan `"Bapak/Ibu"` atau `"Kak"`. Temuan ini tidak memengaruhi kebenaran jadwal/nada, dan dimitigasi oleh alur editor (`DraftEditor`, T44): admin selalu meninjau dan menyunting draft sebelum dikirim maupun menandai reminder terkirim.
