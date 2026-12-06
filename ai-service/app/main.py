@@ -65,7 +65,12 @@ def health(request: Request) -> dict[str, object]:
     }
 
 
-@app.post("/predict", response_model=PredictResponse, dependencies=[Depends(require_api_key)])
+@app.post(
+    "/predict",
+    response_model=PredictResponse,
+    response_model_exclude_none=True,
+    dependencies=[Depends(require_api_key)],
+)
 def predict(request: Request, payload: PredictRequest) -> PredictResponse:
     predictor = cast(PriorityPredictor | None, getattr(request.app.state, "predictor", None))
     if predictor is None:
@@ -73,7 +78,7 @@ def predict(request: Request, payload: PredictRequest) -> PredictResponse:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Model klasifikasi belum tersedia.",
         )
-    predictions = predictor.predict(payload.customers)
+    predictions = predictor.predict(payload.customers, explain=payload.explain)
     return PredictResponse(
         model_version=predictor.model_version,
         predictions=predictions,

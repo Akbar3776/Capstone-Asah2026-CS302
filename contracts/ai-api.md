@@ -52,9 +52,9 @@ Saat model belum tersedia (`MODEL_PATH` belum ada):
 
 ## 3. `POST /predict`
 
-Memprediksi label prioritas follow-up (`LOW`, `MEDIUM`, `HIGH`) beserta probabilitas untuk 1 hingga 500 customer sekaligus.
+Memprediksi label prioritas follow-up (`LOW`, `MEDIUM`, `HIGH`) beserta probabilitas untuk 1 hingga 500 customer sekaligus. Opsional menyertakan `"explain": true` (default `false`) untuk mengembalikan 2–3 faktor alasan utama (`top_factors`) berbasis SHAP `TreeExplainer` (model pohon) atau kontribusi `coef × nilai terstandar` (model linear).
 
-- **Batas latensi:** `< 2 detik` untuk ≤500 customer pada instance hangat (cold start Hugging Face Spaces dikecualikan dan ditangani oleh skrip warm-up).
+- **Batas latensi:** `< 2 detik` untuk ≤500 customer pada instance hangat (baik dengan maupun tanpa `"explain": true`; cold start dikecualikan dan ditangani oleh skrip warm-up).
 - **Validasi ketat:** `extra="forbid"`, `strict=True` (string di kolom angka ditolak), nilai negatif ditolak, seluruh fitur rasio dalam rentang `0.0..1.0`, `customer_id` panjang `1..64` karakter.
 - **Urutan fitur wajib (§5.2 `contracts/domain.md`):**
   1. `days_since_last_visit` (`int`, `0..365`)
@@ -92,7 +92,7 @@ Memprediksi label prioritas follow-up (`LOW`, `MEDIUM`, `HIGH`) beserta probabil
 
 ### Response `200 OK` (lihat `contracts/fixtures/predict_response.json`)
 
-Urutan `predictions` wajib sama persis dengan urutan `customers` pada request, dan jumlah probabilitas `LOW + MEDIUM + HIGH` = `1.0 ± 1e-6`.
+Urutan `predictions` wajib sama persis dengan urutan `customers` pada request, dan jumlah probabilitas `LOW + MEDIUM + HIGH` = `1.0 ± 1e-6`. Bila request tidak menyertakan `"explain": true`, field `top_factors` **tidak** disertakan pada respons.
 
 ```json
 {
@@ -106,6 +106,34 @@ Urutan `predictions` wajib sama persis dengan urutan `customers` pada request, d
         "MEDIUM": 0.15,
         "HIGH": 0.8
       }
+    }
+  ]
+}
+```
+
+Jika request menyertakan `"explain": true`, setiap item pada `predictions` menambahkan `top_factors` (2–3 faktor utama terhadap kelas terprediksi):
+
+```json
+{
+  "customer_id": "10000000-0000-4000-8000-000000000001",
+  "label": "HIGH",
+  "probabilities": {
+    "LOW": 0.05,
+    "MEDIUM": 0.15,
+    "HIGH": 0.8
+  },
+  "top_factors": [
+    {
+      "feature": "days_since_last_visit",
+      "value": 45,
+      "direction": "up",
+      "text": "Sudah 45 hari tidak datang"
+    },
+    {
+      "feature": "consecutive_no_response",
+      "value": 3,
+      "direction": "up",
+      "text": "3 reminder berturut-turut tidak direspons"
     }
   ]
 }
