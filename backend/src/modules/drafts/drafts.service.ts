@@ -1,5 +1,86 @@
 import type { DraftSource, PrismaClient } from "../../../generated/prisma/client.js";
+import type { AiClient } from "../../lib/ai-client.js";
+import { isPast, toWibParts } from "../../lib/time.js";
 import { HttpError } from "../../lib/validate.js";
+import { isPredictionStale } from "../customers/customers.service.js";
+import { refreshPriorities } from "../priorities/priorities.service.js";
+
+export async function generateDraftForReminder(
+  prisma: PrismaClient,
+  aiClient: AiClient,
+  reminderId: string,
+) {
+  const reminder = await prisma.reminder.findUnique({
+    where: { id: reminderId },
+    include: {
+      customer: { include: { priorityPrediction: true } },
+      schedule: true,
+    },
+  });
+
+  if (!reminder) {
+    throw new HttpError(404, "NOT_FOUND", "Reminder tidak ditemukan.");
+  }
+
+  if (reminder.status !== "SCHEDULED") {
+    throw new HttpError(
+      409,
+      "REMINDER_LOCKED",
+      "Draft hanya dapat dibuat untuk reminder yang berstatus SCHEDULED.",
+    );
+  }
+
+  if (isPast(reminder.schedule.startsAt)) {
+    throw new HttpError(
+      422,
+      "SCHEDULE_IN_PAST",
+      "Jadwal sudah lewat; draft otomatis tidak dapat dibuat.",
+    );
+  }
+
+  let priorityLabel = reminder.customer.priorityPrediction?.label;
+  const stale = isPredictionStale(
+    reminder.customer.priorityPrediction,
+    reminder.customer.historyChangedAt,
+  );
+
+  try {
+    if (!priorityLabel || stale) {
+      await refreshPriorities(prisma, aiClient, { customerIds: [reminder.customerId] });
+      const refreshed = await prisma.priorityPrediction.findUnique({
+        where: { customerId: reminder.customerId },
+        select: { label: true },
+      });
+      priorityLabel = refreshed?.label ?? priorityLabel;
+    }
+
+    const { date, time } = toWibParts(reminder.schedule.startsAt);
+    return await aiClient.generateDraft({
+      customer: {
+        name: reminder.customer.name,
+        segment: reminder.customer.segment,
+      },
+      schedule: {
+        className: reminder.schedule.className,
+        date,
+        time,
+        location: reminder.schedule.location,
+        coachName: reminder.schedule.coachName,
+      },
+      priority: priorityLabel ?? "MEDIUM",
+      messageType: reminder.type,
+    });
+  } catch (err) {
+    if (err instanceof HttpError && err.status === 503) {
+      throw new HttpError(
+        503,
+        "AI_SERVICE_UNAVAILABLE",
+        "Layanan AI tidak tersedia. Tulis draft secara manual.",
+      );
+    }
+    throw err;
+  }
+}
 
 export async function saveDraft(
   prisma: PrismaClient,

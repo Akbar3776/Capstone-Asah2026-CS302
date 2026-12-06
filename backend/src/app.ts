@@ -97,7 +97,7 @@ export function createApp(options?: AppOptions): Express {
     app.use("/api/customers", createCustomersRouter(resolvedPrisma));
     app.use("/api/schedules", createSchedulesRouter(resolvedPrisma));
     app.use("/api/reminders", createRemindersRouter(resolvedPrisma));
-    app.use("/api/reminders", createDraftsRouter(resolvedPrisma));
+    app.use("/api/reminders", createDraftsRouter(resolvedPrisma, resolvedAiClient));
     app.use("/api/priorities", createPrioritiesRouter(resolvedPrisma, resolvedAiClient));
     app.use("/api", createBookingsRouter(resolvedPrisma));
 
