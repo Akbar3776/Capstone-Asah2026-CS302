@@ -273,17 +273,36 @@ export async function updateSchedule(
     }
   }
 
-  const updated = await prisma.schedule.update({
-    where: { id: scheduleId },
-    data: {
-      ...(input.className !== undefined ? { className: input.className } : {}),
-      ...(input.sessionType !== undefined ? { sessionType: input.sessionType } : {}),
-      ...(nextStartsAt !== undefined ? { startsAt: nextStartsAt } : {}),
-      ...(input.durationMinutes !== undefined ? { durationMinutes: input.durationMinutes } : {}),
-      ...(input.coachName !== undefined ? { coachName: input.coachName } : {}),
-      ...(input.location !== undefined ? { location: input.location } : {}),
-      ...(input.capacity !== undefined ? { capacity: input.capacity } : {}),
-    },
+  const timeChanged =
+    nextStartsAt !== undefined && nextStartsAt.getTime() !== existing.startsAt.getTime();
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const row = await tx.schedule.update({
+      where: { id: scheduleId },
+      data: {
+        ...(input.className !== undefined ? { className: input.className } : {}),
+        ...(input.sessionType !== undefined ? { sessionType: input.sessionType } : {}),
+        ...(nextStartsAt !== undefined ? { startsAt: nextStartsAt } : {}),
+        ...(input.durationMinutes !== undefined ? { durationMinutes: input.durationMinutes } : {}),
+        ...(input.coachName !== undefined ? { coachName: input.coachName } : {}),
+        ...(input.location !== undefined ? { location: input.location } : {}),
+        ...(input.capacity !== undefined ? { capacity: input.capacity } : {}),
+      },
+    });
+
+    if (timeChanged) {
+      await tx.draft.updateMany({
+        where: {
+          reminder: {
+            scheduleId,
+            status: "SCHEDULED",
+          },
+        },
+        data: { isStale: true },
+      });
+    }
+
+    return row;
   });
 
   return toScheduleDto(updated);
