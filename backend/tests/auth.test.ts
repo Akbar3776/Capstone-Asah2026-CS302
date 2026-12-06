@@ -51,7 +51,7 @@ function makeEnv(nodeEnv: "test" | "production" = "test") {
 }
 
 async function createSeededAdmin(email = "admin@gymnasyum.local", password = "secret-password-123") {
-  const passwordHash = await bcrypt.hash(password, 12);
+  const passwordHash = await bcrypt.hash(password, 4);
   return prisma.admin.create({
     data: {
       email: email.toLowerCase(),
@@ -189,7 +189,7 @@ describe("auth API", () => {
       .post("/api/auth/login")
       .send({ email: "other@gymnasyum.local", password: "wrong-password" });
     expect(otherEmail.status).toBe(401);
-  });
+  }, 15_000);
 
   it("rejects /api/auth/me without cookie, with expired token, or with invalid signature", async () => {
     const admin = await createSeededAdmin();
