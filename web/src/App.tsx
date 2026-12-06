@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth/AuthProvider.tsx";
+import { CustomerDetailPage } from "./pages/CustomerDetailPage.tsx";
 import { CustomersPage } from "./pages/CustomersPage.tsx";
 import { LoginPage } from "./pages/LoginPage.tsx";
 import { ReminderDetailPage } from "./pages/ReminderDetailPage.tsx";
@@ -40,6 +41,7 @@ export function AppRoutes() {
         <Route path="/" element={<SchedulesPage />} />
         <Route path="/schedules/:id" element={<ScheduleDetailPage />} />
         <Route path="/customers" element={<CustomersPage />} />
+        <Route path="/customers/:id" element={<CustomerDetailPage />} />
         <Route path="/reminders" element={<RemindersPage />} />
         <Route path="/reminders/:id" element={<ReminderDetailPage />} />
       </Route>
