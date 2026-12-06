@@ -9,6 +9,7 @@ import {
   deleteReminder,
   getReminderDetail,
   listReminders,
+  transitionReminderStatus,
   updateReminder,
 } from "./reminders.service.js";
 
@@ -38,6 +39,10 @@ const createReminderSchema = z.object({
 const updateReminderSchema = z.object({
   type: z.enum(REMINDER_TYPES, { error: "Tipe reminder tidak valid" }).optional(),
   scheduleId: z.string().uuid("scheduleId tidak valid").optional(),
+});
+
+const statusTransitionSchema = z.object({
+  to: z.enum(REMINDER_STATUSES, { error: "Status tujuan tidak valid" }),
 });
 
 export function createRemindersRouter(prisma: PrismaClient): Router {
@@ -91,6 +96,18 @@ export function createRemindersRouter(prisma: PrismaClient): Router {
       const id = parseId(req.params.id);
       await deleteReminder(prisma, id);
       res.status(204).end();
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post("/:id/status", async (req, res, next) => {
+    try {
+      const id = parseId(req.params.id);
+      const body = parse(statusTransitionSchema, req.body);
+      const admin = getAdmin(res);
+      const result = await transitionReminderStatus(prisma, id, body.to, admin.id);
+      res.status(200).json(result);
     } catch (err) {
       next(err);
     }
