@@ -1,6 +1,6 @@
 # Implementation Plan — Gymnasyum Smart Reminder & Follow-up (A26-CS302)
 
-> **Status dokumen:** v1.12 · disusun 2026-12-06 (riwayat revisi §12) · sumber: `docs/[Asah 2026] Project Plan - A26-CS302.docx` (selanjutnya **PP**) + `docs/[Asah 2026] Use Case UMKM - Gymnasyum_ Smart Reminder & Follow-up.docx` (selanjutnya **UC**, §2.13).
+> **Status dokumen:** v1.14 · disusun 2026-12-06 (riwayat revisi §12) · sumber: `docs/[Asah 2026] Project Plan - A26-CS302.docx` (selanjutnya **PP**) + `docs/[Asah 2026] Use Case UMKM - Gymnasyum_ Smart Reminder & Follow-up.docx` (selanjutnya **UC**, §2.13).
 > **Pembaca:** eksekutor (Antigravity / agen lain / anggota tim). Dokumen ini *self-contained*: semua kontrak penting dari PP & UC sudah disalin ke sini, jadi `.docx` hanya perlu dibuka untuk konfirmasi.
 > **Checklist eksekusi:** `tasks/todo.md`. **Keputusan terbuka:** §9 (Q-01..Q-21 terjawab/pakai default per v1.7) — jawab "pakai default" bila setuju.
 
@@ -335,7 +335,7 @@ Phase 5  T48(T04,T10) ─ T49(T03,T11,T40) ─ T50 ─┬─ T51(T33,T38)
          T82 ⇐ T81,T50,T51,T52,T53 ;  T83(T43)
 Phase 6  T54(T53,T27) ─ T55 ─ T56(T82) ; T57(T55) ; T84(T83,T76)
 Phase 7  [Checkpoint 6] ─ T58 ─ T59 ; T60(T23) ─ T61(T47,T48,T50) ; T62(T45) ; T86(T59,T61,T62)
-Phase 8  T63..T69, T85(T55) (T66 ⇐ Checkpoint 7 atau keputusan skip)
+Phase 8  T63..T69, T85(T55), T87(T59), T88(T36,T81) ─ T89(T83,T84) ─ T90 (T66 ⇐ Checkpoint 7 atau keputusan skip)
 ```
 
 ### 4.3 Strategi paralelisasi
@@ -464,6 +464,7 @@ Ditulis ke `CONSTRAINTS.md` oleh T02 dan ditegakkan oleh `scripts/floor-guard.sh
 | Latensi `/predict` | <2 s untuk 500 customer (warm) | `pytest ai-service/tests/test_predict.py -k latency` | T22/T23 |
 | Draft | ≥27/30 lolos rubrik | `python ai-service/eval/run_rubric.py` + penilaian manual | T26 |
 | Responsif | tanpa scroll horizontal di 360/768/1366 | `web/e2e/responsive.spec.ts` (cek setelah data termuat) | T81 (`/dashboard`: T86) |
+| Paginasi | Jadwal & Reminder bisa ditelusuri sampai halaman terakhir; ubah filter → halaman 1 | `web/e2e/pagination.spec.ts` | T88, T89 |
 | Aksesibilitas | elemen interaktif bisa di-Tab, label form, kontras AA, status tidak hanya warna | review manual + RTL `getByRole/getByLabelText` | tiap task UI |
 
 ### 6.3 Security baseline (PP R-9, S-05, S-07 + skill `security-and-hardening`; X-7 berarti bukan tingkat produksi, **tetapi baseline ini tetap wajib**)
@@ -1189,6 +1190,38 @@ Format: **ID — Judul · Ukuran · Mode · Track (PJ dari PP)**. ID **T70–T77
 - **AC:** (1) saat `demo.sh` berjalan, port 3000 hanya terikat ke `127.0.0.1` (`netstat`); (2) `APP_URL/api/health` tetap 200 lewat tunnel (route `localhost:3000`); (3) tanpa `HOST`, dev & test tidak berubah.
 - **Verify:** `npm --prefix backend run typecheck && npm --prefix backend test && bash scripts/floor-guard.sh` · manual: `bash scripts/demo.sh` lalu `netstat -ano | grep ":3000 .*LISTEN"` & `APP_URL=https://gymnasyum.akbar3776.me bash scripts/warmup.sh`
 
+#### T87 — Web: perjelas label rentang waktu & minggu di dashboard · XS · [Parallel-Safe] · FS
+- **Depends on:** T59
+- **Ref:** C-14
+- **Deskripsi & kontrak:** Temuan verifikasi Checkpoint 7. (1) Pilihan "Rentang waktu" berada di kepala halaman sehingga terkesan menyaring semua bagian, padahal hanya memengaruhi "Tingkat Respons per Minggu" (`remindersByStatus` & `priorityDistribution` adalah kondisi seluruh data) → pindahkan pilihan itu ke dalam bagian Tingkat Respons per Minggu dan beri keterangan "semua waktu" pada Ringkasan Status Reminder. (2) Label "Minggu Senin, 12 Oktober 2026" ambigu ("Minggu" juga berarti hari Minggu) → tampilkan rentang pekan, mis. "Pekan 12–18 Okt 2026". API tidak berubah.
+- **Files:** `web/src/pages/DashboardPage.tsx`, `web/src/pages/DashboardPage.test.tsx`, `web/e2e/extras.spec.ts`
+- **AC:** (1) pilihan rentang waktu berada di bagian Tingkat Respons per Minggu; (2) Ringkasan Status Reminder berketerangan "semua waktu"; (3) label pekan berbentuk rentang tanggal tanpa kata "Minggu"; (4) E2E tetap hijau.
+- **Verify:** `npm --prefix web test -- src/pages/DashboardPage.test.tsx && npm --prefix web run e2e`
+
+#### T88 — Web: komponen paginasi bersama + paginasi & filter tanggal di halaman Jadwal · M · [Sequential] · FS
+- **Depends on:** T36, T81
+- **Ref:** C-09, U-03, U-12; D-15
+- **Deskripsi & kontrak:** Permintaan tim 2026-12-06. `SchedulesPage` (route `/`) hanya memuat halaman 1 `listSchedules` (default 20) tanpa kontrol halaman → di DB demo hanya 20 dari 109 jadwal mendatang yang terlihat, dan "Tampilkan yang sudah lewat" (`from` 1970, urut `startsAt asc`) hanya menampilkan 20 jadwal tertua dari 1.582. Backend sudah mendukung `page`, `pageSize`, `from`, `to` (D-15) → **API & kontrak tidak berubah**. (1) Pindahkan kontrol paginasi yang kini ditulis langsung di `CustomersPage` ke komponen `Pagination` di `components/ui.tsx` (props `page`, `totalPages`, `totalItems`, `itemLabel`, `onPageChange`; teks "Halaman X dari Y (N <itemLabel>)"; tombol Sebelumnya/Berikutnya; tidak dirender bila `totalItems` = 0) lalu pakai di `CustomersPage` (tampilan & perilaku tidak berubah). (2) `SchedulesPage`: `page` di URL search params (pola `CustomersPage`/`RemindersPage`) + `Pagination` di bawah daftar; filter baru "Mulai tanggal" (`fromDate` di URL → `from` = tanggal itu 00:00 WIB, mengalahkan toggle) agar jadwal lampau tertentu bisa dicapai tanpa menelusuri puluhan halaman; mengubah toggle atau filter mana pun → kembali ke halaman 1; `page` > `totalPages` (mis. setelah menghapus item terakhir di halaman terakhir, atau URL lama) → pindah ke halaman terakhir yang ada (`replace`, tanpa entri riwayat baru). Pengelompokan per tanggal tetap; satu tanggal boleh terpotong ke halaman berikutnya.
+- **Files:** `web/src/components/ui.tsx`, `web/src/components/ui.test.tsx`, `web/src/pages/CustomersPage.tsx`, `web/src/pages/SchedulesPage.tsx`, `web/src/pages/SchedulesPage.test.tsx`
+- **AC:** (1) halaman Jadwal menampilkan "Halaman 1 dari N"; Berikutnya → URL `?page=2` dan 20 jadwal berikutnya; Sebelumnya nonaktif di halaman 1, Berikutnya nonaktif di halaman terakhir; (2) ubah toggle atau "Mulai tanggal" → halaman 1, dan "Mulai tanggal" lampau menampilkan jadwal mulai tanggal itu; (3) `page` > `totalPages` → halaman terakhir; (4) test `CustomersPage` hijau tanpa mengubah assertion-nya; (5) 360 px tanpa scroll horizontal (`responsive.spec.ts`).
+- **Verify:** `npm --prefix web test -- src/components/ui.test.tsx src/pages/SchedulesPage.test.tsx src/pages/CustomersPage.test.tsx && npm --prefix web run e2e`
+
+#### T89 — Web: paginasi daftar Reminder + E2E paginasi · S · [Sequential] · FS
+- **Depends on:** T88, T83, T84
+- **Ref:** C-09, C-11, U-12; D-15
+- **Deskripsi & kontrak:** `RemindersPage` sudah membaca `?page=` dari URL tetapi tidak punya kontrol halaman → hanya 20 dari ±1.000 reminder mendatang di DB demo yang bisa dilihat. Pasang `Pagination` (T88, `itemLabel` "reminder") di bawah daftar; toggle "Tampilkan yang sudah lewat" (state lokal) juga menghapus `page`; `page` > `totalPages` → halaman terakhir. `web/e2e/pagination.spec.ts` baru (file sendiri agar tidak bentrok dengan T87): untuk `/` dan `/reminders` — halaman 1 → Berikutnya → URL `page=2`, teks "Halaman 2 dari N", item pertama berbeda dari halaman 1 → Sebelumnya kembali ke halaman 1; mengubah filter → halaman 1. Jangan hard-code N (jumlah data mendatang bergantung tanggal hari ini); bila N < 2 → `test.skip` dengan alasan. Spec hanya membaca, tidak membuat data (aman untuk mode remote T69).
+- **Files:** `web/src/pages/RemindersPage.tsx`, `web/src/pages/RemindersPage.test.tsx`, `web/e2e/pagination.spec.ts`
+- **AC:** (1) `/reminders` menampilkan "Halaman 1 dari N (… reminder)" dan bisa pindah halaman maju/mundur; (2) ubah status, tipe, tanggal, atau toggle → halaman 1; (3) `page` > `totalPages` → halaman terakhir; (4) `pagination.spec.ts` hijau 2× lokal dan jumlah baris `gymnasyum_e2e` tidak berubah oleh spec itu.
+- **Verify:** `npm --prefix web test -- src/pages/RemindersPage.test.tsx && npm --prefix web run e2e && npm --prefix web run e2e`
+
+#### T90 — Web: pemilih customer & jadwal di form reminder tidak terpotong · M · [Sequential] · FS
+- **Depends on:** T89
+- **Ref:** C-08, C-09, U-03, U-04; D-15
+- **Deskripsi & kontrak:** Temuan saat menyusun T88/T89 (akar masalah sama: hanya halaman pertama yang dimuat). Dialog "Buat reminder" (`RemindersPage`) mengisi pilihan customer dari `listCustomers({ pageSize: 100 })` (100 customer prioritas teratas dari 600) dan pilihan jadwal dari `listSchedules({ page: 1 })` (20 dari 109 jadwal mendatang); `ReminderEditForm` juga hanya memuat 20 jadwal pertama. Akibatnya sebagian besar customer & jadwal tidak bisa dipilih, termasuk saat dialog dibuka dari detail customer (`/reminders?new=1&customerId=…`) untuk customer di luar 100 teratas. Perbaikan: (1) customer → kotak cari (`q`, `pageSize: 10`, pola `AddParticipant`); customer terpilih selalu tampil, termasuk yang datang dari `customerId` di URL (nama diambil lewat `getCustomerDetail`); (2) jadwal → komponen baru `SchedulePicker` yang dipakai dialog & `ReminderEditForm`: pilih tanggal (default hari ini WIB, `min` hari ini) lalu jadwal pada tanggal itu (`listSchedules({ from, to, pageSize: 100 })`); di form ubah, jadwal saat ini tetap tampil sebagai pilihan terpilih walau tanggalnya berbeda. `api/schedules.ts`: `listSchedules` menerima `to` & `pageSize`. API backend tidak berubah.
+- **Files:** `web/src/components/SchedulePicker.tsx`, `web/src/components/ReminderEditForm.tsx`, `web/src/components/ReminderEditForm.test.tsx`, `web/src/pages/RemindersPage.tsx`, `web/src/pages/RemindersPage.test.tsx`, `web/src/api/schedules.ts`
+- **AC:** (1) dialog yang dibuka dari detail customer di luar 100 teratas menampilkan nama customer itu dan reminder berhasil dibuat; (2) jadwal ke-21 atau lebih (urutan waktu) bisa dipilih di dialog & di form ubah; (3) form ubah reminder menampilkan jadwal saat ini sebagai pilihan terpilih; (4) E2E tetap hijau.
+- **Verify:** `npm --prefix web test -- src/pages/RemindersPage.test.tsx src/components/ReminderEditForm.test.tsx && npm --prefix web run e2e`
+
 #### T64 — Matriks uji & template log hasil uji · S · [Parallel-Safe] · DS (Gabriel, koordinator)
 - **Depends on:** T56
 - **Ref:** C-12, U-01..U-13, U-LOG, S-13 (Google Sheets), S-10 (GitHub Issues/Projects)
@@ -1230,9 +1263,9 @@ Format: **ID — Judul · Ukuran · Mode · Track (PJ dari PP)**. ID **T70–T77
 - **Verify:** `grep -cE "#[0-9]+" docs/testing/uat-feedback.md`
 
 #### T69 — Regresi final di versi deploy & checklist pengumpulan · S · [Sequential] · Semua
-- **Depends on:** T63, T64, T65, T66, T67, T68
+- **Depends on:** T63, T64, T65, T66, T67, T68, T85, T87, T88, T89, T90
 - **Ref:** C-12, H-1..H-6, U-11, J-W4
-- **Deskripsi & kontrak:** jalankan seluruh perintah §3.3 (lint, typecheck, test penuh, build, floor guard, gitleaks, audit), warm-up, E2E lewat URL tunnel (menulis data uji "E2E " ke DB demo lalu membersihkannya → **hanya dengan izin manusia**, catat jumlah baris sebelum/sesudah seperti T56), rubrik draft (T26), `ml.evaluate`. Isi log uji (Google Sheets + salinan CSV `docs/testing/test-log.csv`). `docs/submission-checklist.md`: H-1..H-6 masing-masing dengan tautan/path bukti (H-1: `APP_URL` di domain tim — aktif selama laptop demo menyala — + video demo, D-31). Tag rilis `v1.0.0`.
+- **Deskripsi & kontrak:** jalankan seluruh perintah §3.3 (lint, typecheck, test penuh, build, floor guard, gitleaks, audit), warm-up, E2E lewat URL tunnel (menulis data uji "E2E " ke DB demo lalu membersihkannya → **hanya dengan izin manusia** (✅ izin diberikan 2026-12-06 untuk run regresi final T69, dijalankan setelah semua dependensi di atas selesai; satu run, boleh diulang sekali setelah PR perbaikan bila run pertama menemukan bug; tiap run mencatat jumlah baris sebelum/sesudah), catat jumlah baris sebelum/sesudah seperti T56), rubrik draft (T26), `ml.evaluate`. Isi log uji (Google Sheets + salinan CSV `docs/testing/test-log.csv`). `docs/submission-checklist.md`: H-1..H-6 masing-masing dengan tautan/path bukti (H-1: `APP_URL` di domain tim — aktif selama laptop demo menyala — + video demo, D-31). Tag rilis `v1.0.0`.
 - **Files:** `docs/testing/test-log.csv`, `docs/submission-checklist.md`, `docs/demo.md`
 - **AC:** (1) semua perintah hijau & tercatat (gate F1 lulus, atau keterbatasan D-21 disetujui tim); (2) setiap H-x punya bukti & tidak ada issue prioritas tinggi terbuka; (3) video demo alur F-1 (≤5 menit) terekam & ditautkan di `docs/demo.md` + README (cadangan R-7/S-09); (4) tag `v1.0.0` terdorong.
 - **Verify:** `bash scripts/floor-guard.sh && npm --prefix backend run lint && npm --prefix backend run typecheck && npm --prefix backend run test:coverage && npm --prefix backend run build && npm --prefix web run lint && npm --prefix web run typecheck && npm --prefix web test && npm --prefix web run build && ruff check ml ai-service && ruff format --check ml ai-service && mypy ai-service/app && pytest ml/tests ai-service/tests -q && APP_URL=https://gymnasyum.akbar3776.me bash scripts/warmup.sh && E2E_BASE_URL=https://gymnasyum.akbar3776.me E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… npm --prefix web run e2e`; lalu `python -m ml.evaluate --min-f1 0.75` (hasil dicatat, D-21)
@@ -1354,3 +1387,5 @@ Prisma 7 (`prisma.config.ts`, driver adapter, pengaman perintah destruktif untuk
 | v1.10 | 2026-12-06 | Verifikasi Checkpoint 4 & Phase 5: Checkpoint 4 disetujui (E2E hijau 2× di mesin verifikator, DB `gymnasyum` tidak berubah, responsif dicek ulang dengan data termuat). Catatan T81: `responsive.spec.ts` harus menunggu data termuat (sebelumnya mengecek skeleton). Uji manual Checkpoint Phase 5 diganti E2E otomatis (keputusan tim): T82 baru — mock AI ber-mode kontrol (simulasi AI mati) + mode `E2E_AI=real` dengan ai-service lokal. T83 baru — `/reminders` default jadwal mendatang & tanggal berformat Indonesia. T56 menyusut jadi run mode remote lewat tunnel (dengan izin manusia) |
 | v1.11 | 2026-12-06 | Verifikasi Checkpoint 5 disetujui (E2E mock 2× + ai-service asli 1× hijau di mesin verifikator — draft `GEMINI` tanpa frasa waktu relatif; DB `gymnasyum` tidak berubah; urutan fitur model = `FEATURE_ORDER`, peringatan sklearn "feature names" hanya kosmetik). T84 baru (Phase 6): tab Terkirim di `/reminders` tanpa batas tanggal default & format tanggal di form ubah reminder |
 | v1.12 | 2026-12-06 | Verifikasi Checkpoint 6: `demo.sh` + tunnel bernama diuji ulang verifikator (warmup 3/3, `/customers/…` 200, cookie `HttpOnly; Secure; SameSite=Lax`, Postgres & `gai` hanya 127.0.0.1, cleanup bersih, token tidak tercetak); sisa uji ponsel oleh manusia. T85 baru (Phase 8): backend mode demo hanya mendengar di 127.0.0.1. Uji manual fitur tambahan di Checkpoint 7 diganti E2E (T86 baru); E2E mode remote berikutnya hanya di T69 dengan izin manusia |
+| v1.13 | 2026-12-06 | Verifikasi Checkpoint 7 disetujui (E2E 17/17 2× di mesin verifikator, DB tak berubah, timeout Gemini per panggilan diuji dengan server menggantung: putus 1,55 s & header `X-Server-Timeout: 10` terkirim). T87 baru (Phase 8): label rentang waktu & pekan di dashboard. Catatan T82: lokator `getByText("Manual")` diperketat (`exact`) — teks aplikasi tidak lagi diubah demi lokator tes |
+| v1.14 | 2026-12-06 | Permintaan tim: paginasi Jadwal & Reminder. T88 (komponen `Pagination` bersama + paginasi & filter "Mulai tanggal" di Jadwal), T89 (paginasi Reminder + `e2e/pagination.spec.ts`), T90 (pemilih customer & jadwal di form reminder tidak lagi terpotong di 100 customer / 20 jadwal pertama). API tidak berubah (D-15). Izin E2E remote T69 diberikan; T69 kini juga menunggu T85, T87–T90 |
