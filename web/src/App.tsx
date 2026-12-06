@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom
 import { AuthProvider, useAuth } from "./auth/AuthProvider.tsx";
 import { AppShell } from "./components/AppShell.tsx";
 import { EmptyState } from "./components/ui.tsx";
+import { CustomersPage } from "./pages/CustomersPage.tsx";
 import { LoginPage } from "./pages/LoginPage.tsx";
 
 function RequireAuth() {
@@ -49,6 +50,7 @@ export function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireAuth />}>
         <Route path="/" element={<SchedulesPlaceholder />} />
+        <Route path="/customers" element={<CustomersPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
