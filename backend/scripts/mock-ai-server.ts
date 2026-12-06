@@ -33,6 +33,10 @@ const generateDraftRequestSchema = z.object({
   message_type: z.enum(["REMINDER", "FOLLOW_UP"]),
 });
 
+const modeControlSchema = z.object({
+  mode: z.enum(["ok", "down"]),
+});
+
 function classifyMockPriority(features: z.infer<typeof customerFeaturesSchema>): {
   label: PriorityLabel;
   probabilities: { LOW: number; MEDIUM: number; HIGH: number };
@@ -85,6 +89,7 @@ async function handleMockRequest(
   req: IncomingMessage,
   res: ServerResponse,
   expectedKey: string,
+  state: { controlEnabled: boolean; mode: "ok" | "down" },
 ): Promise<void> {
   const method = req.method ?? "GET";
   const url = req.url ?? "/";
@@ -98,8 +103,34 @@ async function handleMockRequest(
     return;
   }
 
+  if (method === "POST" && url === "/__mode" && !state.controlEnabled) {
+    sendJson(res, 404, { detail: "Not found" });
+    return;
+  }
+
   if (expectedKey !== "" && req.headers["x-api-key"] !== expectedKey) {
     sendJson(res, 401, { detail: "Unauthorized" });
+    return;
+  }
+
+  if (method === "POST" && url === "/__mode") {
+    try {
+      const rawBody = await readJsonBody(req);
+      const parsed = modeControlSchema.safeParse(rawBody);
+      if (!parsed.success) {
+        sendJson(res, 422, { detail: parsed.error.issues });
+        return;
+      }
+      state.mode = parsed.data.mode;
+      sendJson(res, 200, { mode: state.mode });
+    } catch {
+      sendJson(res, 400, { detail: "Invalid JSON" });
+    }
+    return;
+  }
+
+  if (state.mode === "down" && (url === "/predict" || url === "/generate-draft")) {
+    sendJson(res, 503, { detail: "Mock AI service is in down mode" });
     return;
   }
 
@@ -166,13 +197,18 @@ async function handleMockRequest(
 
 export interface MockAiServerOptions {
   apiKey?: string;
+  enableControl?: boolean;
 }
 
 export function createMockAiHttpServer(options?: MockAiServerOptions): http.Server {
   const expectedKey = options?.apiKey?.trim() || "";
+  const state: { controlEnabled: boolean; mode: "ok" | "down" } = {
+    controlEnabled: options?.enableControl ?? process.env.MOCK_AI_CONTROL === "1",
+    mode: "ok",
+  };
 
   return http.createServer((req, res) => {
-    void handleMockRequest(req, res, expectedKey);
+    void handleMockRequest(req, res, expectedKey, state);
   });
 }
 
@@ -202,7 +238,8 @@ const isDirectRun =
 if (isDirectRun) {
   const port = Number(process.env.MOCK_AI_PORT ?? process.env.PORT ?? "8001");
   const apiKey = process.env.AI_SERVICE_API_KEY;
-  startMockAiServer(port, { apiKey })
+  const enableControl = process.env.MOCK_AI_CONTROL === "1";
+  startMockAiServer(port, { apiKey, enableControl })
     .then(({ url }) => {
       console.log(`Mock AI server listening at ${url}`);
     })
