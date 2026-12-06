@@ -86,7 +86,7 @@
 ## Phase 5 — Integrasi Backend ↔ AI (Lane FS + pendamping AE)
 - [x] **T48** [Sequential] — Klien AI di backend + mock AI server (`backend/src/lib/ai-client.ts`) | Ref: `docs/PP` C-08 ("terhubung ke inference API dan modul GenAI"), R-6 (mock API), plan §5.4; D-05 | Verify: `npm --prefix backend test -- tests/ai-client.test.ts`
 - [x] **T49** [Sequential] — Perhitungan fitur di backend (parity golden) (`backend/src/modules/priorities/features.ts`) | Ref: `docs/PP` A-2, C-03, R-2; plan §5.2; D-06 | Verify: `npm --prefix backend test -- tests/features.test.ts`
-- [ ] **T50** [Sequential] — API refresh prioritas (`backend/src/modules/priorities/priorities.service.ts`) | Ref: `docs/PP` A-2, A-3, C-10, U-10, R-7; D-09, D-16, D-17 | Verify: `npm --prefix backend test -- tests/priorities.test.ts`
+- [x] **T50** [Sequential] — API refresh prioritas (`backend/src/modules/priorities/priorities.service.ts`) | Ref: `docs/PP` A-2, A-3, C-10, U-10, R-7; D-09, D-16, D-17 | Verify: `npm --prefix backend test -- tests/priorities.test.ts`
 - [ ] **T51** [Sequential] — Web: UX refresh prioritas (`web/src/api/priorities.ts`) | Ref: `docs/PP` C-10, U-10, A-2; D-16, D-17 | Verify: `npm --prefix web test -- src/pages/CustomersPage.test.tsx src/pages/ScheduleDetailPage.test.tsx`
 - [ ] **T52** [Sequential] — API generate draft (`backend/src/modules/drafts/drafts.routes.ts`) | Ref: `docs/PP` A-4, C-07, C-11, U-08; D-07, D-17 | Verify: `npm --prefix backend test -- tests/drafts.generate.test.ts`
 - [ ] **T53** [Sequential] — Web: tombol "Buat Draft" di editor (`web/src/components/DraftEditor.tsx`) | Ref: `docs/PP` F-1, A-4, A-5, C-11, R-4 (draft hanya saat diminta) | Verify: `npm --prefix web test -- src/components/DraftEditor.test.tsx`

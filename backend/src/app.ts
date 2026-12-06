@@ -5,18 +5,21 @@ import helmet from "helmet";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { loadEnv, type Env } from "./config/env.js";
 import { getPrisma } from "./db/prisma.js";
+import { createAiClientFromEnv, type AiClient } from "./lib/ai-client.js";
 import { HttpError } from "./lib/validate.js";
 import { createRequireAuth } from "./middleware/require-auth.js";
 import { createProtectedAuthRouter, createPublicAuthRouter } from "./modules/auth/auth.routes.js";
 import { createBookingsRouter } from "./modules/bookings/bookings.routes.js";
 import { createCustomersRouter } from "./modules/customers/customers.routes.js";
 import { createDraftsRouter } from "./modules/drafts/drafts.routes.js";
+import { createPrioritiesRouter } from "./modules/priorities/priorities.routes.js";
 import { createRemindersRouter } from "./modules/reminders/reminders.routes.js";
 import { createSchedulesRouter } from "./modules/schedules/schedules.routes.js";
 
 export interface AppOptions {
   prisma?: PrismaClient;
   env?: Env;
+  aiClient?: AiClient;
   configureRoutes?: (app: Express, deps?: { prisma: PrismaClient; env: Env }) => void;
 }
 
@@ -76,6 +79,7 @@ export function createApp(options?: AppOptions): Express {
   });
 
   if (resolvedPrisma !== undefined && resolvedEnv !== undefined) {
+    const resolvedAiClient = options?.aiClient ?? createAiClientFromEnv(resolvedEnv);
     const apiLimiter = rateLimit({
       windowMs: 60 * 1000,
       max: 300,
@@ -94,6 +98,7 @@ export function createApp(options?: AppOptions): Express {
     app.use("/api/schedules", createSchedulesRouter(resolvedPrisma));
     app.use("/api/reminders", createRemindersRouter(resolvedPrisma));
     app.use("/api/reminders", createDraftsRouter(resolvedPrisma));
+    app.use("/api/priorities", createPrioritiesRouter(resolvedPrisma, resolvedAiClient));
     app.use("/api", createBookingsRouter(resolvedPrisma));
 
     options?.configureRoutes?.(app, { prisma: resolvedPrisma, env: resolvedEnv });
