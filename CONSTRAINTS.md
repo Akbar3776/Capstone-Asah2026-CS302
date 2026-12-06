@@ -79,4 +79,4 @@ Daftar pengecualian teraudit (mis. advisory dependency yang tidak reachable). Ko
 
 | ID | Dimensi / Advisory | Alasan | Pemilik | Tanggal Kedaluwarsa |
 |---|---|---|---|---|
-| — | — | — | — | — |
+| EX-01 | Dependency (`backend`): `GHSA-7589-6fvf-x4pw` (`effect <=3.22.0` via `@prisma/config` → `prisma`, high) | `prisma` adalah CLI dev/migrasi saja, tidak pernah di-import oleh server Express runtime (`@prisma/client` dan `@prisma/adapter-pg` tidak bergantung pada `effect`), sehingga celah ReDoS `Schema.TemplateLiteral` tidak reachable di runtime. `npm audit fix --force` menurunkan Prisma ke v6.12.0 yang merusak kompatibilitas Prisma 7. | Rifky / FS | 2027-01-31 |
