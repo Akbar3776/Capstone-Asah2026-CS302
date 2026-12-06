@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom
 import { AuthProvider, useAuth } from "./auth/AuthProvider.tsx";
 import { CustomerDetailPage } from "./pages/CustomerDetailPage.tsx";
 import { CustomersPage } from "./pages/CustomersPage.tsx";
+import { DashboardPage } from "./pages/DashboardPage.tsx";
 import { LoginPage } from "./pages/LoginPage.tsx";
 import { ReminderDetailPage } from "./pages/ReminderDetailPage.tsx";
 import { RemindersPage } from "./pages/RemindersPage.tsx";
@@ -44,6 +45,7 @@ export function AppRoutes() {
         <Route path="/customers/:id" element={<CustomerDetailPage />} />
         <Route path="/reminders" element={<RemindersPage />} />
         <Route path="/reminders/:id" element={<ReminderDetailPage />} />
+        <Route path="/dashboard" element={<DashboardPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

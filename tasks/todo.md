@@ -106,7 +106,7 @@
 
 ## Phase 7 — Fitur Tambahan (HANYA jika Checkpoint Phase 6 hijau; PP §2 "dikerjakan setelah fitur wajib selesai")
 - [x] **T58** [Sequential] — API ringkasan dashboard (`backend/src/modules/dashboard/dashboard.routes.ts`) | Ref: `docs/PP` C-14 | Verify: `npm --prefix backend test -- tests/dashboard.test.ts`
-- [ ] **T59** [Sequential] — Web: halaman dashboard ringkasan (`web/src/pages/DashboardPage.tsx`) | Ref: `docs/PP` C-14, U-01 ("masuk ke dashboard", Q-17) | Verify: `npm --prefix web test -- src/pages/DashboardPage.test.tsx`
+- [x] **T59** [Sequential] — Web: halaman dashboard ringkasan (`web/src/pages/DashboardPage.tsx`) | Ref: `docs/PP` C-14, U-01 ("masuk ke dashboard", Q-17) | Verify: `npm --prefix web test -- src/pages/DashboardPage.test.tsx`
 - [ ] **T60** [Parallel-Safe] — ai-service: faktor alasan prioritas (`ai-service/app/explain.py`) | Ref: `docs/PP` C-15 | Verify: `pytest ai-service/tests/test_explain.py ai-service/tests/test_predict.py -q`
 - [ ] **T61** [Sequential] — Backend + web: tampilkan faktor prioritas (`backend/src/modules/priorities/priorities.service.ts`) | Ref: `docs/PP` C-15 | Verify: `npm --prefix backend test -- tests/priorities.test.ts && npm --prefix web test -- src/pages/CustomerDetailPage.test.tsx`
 - [ ] **T62** [Parallel-Safe] — Web: salin draft & tautan wa.me (`web/src/components/ShareDraft.tsx`) | Ref: `docs/PP` C-16, X-1 | Verify: `npm --prefix web test -- src/components/ShareDraft.test.tsx`

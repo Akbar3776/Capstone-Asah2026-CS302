@@ -1,0 +1,176 @@
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { getDashboardSummary } from "../api/dashboard.ts";
+import { AppShell } from "../components/AppShell.tsx";
+import { ErrorState, Skeleton } from "../components/ui.tsx";
+import { formatTanggal } from "../lib/format.ts";
+
+const STATUS_CARDS = [
+  { key: "SCHEDULED", label: "Terjadwal", tone: "border-slate-300 bg-slate-50 text-slate-900" },
+  { key: "SENT", label: "Terkirim", tone: "border-blue-300 bg-blue-50 text-blue-900" },
+  { key: "RESPONDED", label: "Direspons", tone: "border-emerald-300 bg-emerald-50 text-emerald-900" },
+  { key: "NO_RESPONSE", label: "Tidak Merespons", tone: "border-amber-300 bg-amber-50 text-amber-900" },
+] as const;
+
+const PRIORITY_ROWS = [
+  { key: "HIGH", label: "Tinggi", barClass: "bg-priority-high", textClass: "text-priority-high" },
+  { key: "MEDIUM", label: "Sedang", barClass: "bg-priority-medium", textClass: "text-priority-medium" },
+  { key: "LOW", label: "Rendah", barClass: "bg-priority-low", textClass: "text-priority-low" },
+  { key: "NONE", label: "Belum ada", barClass: "bg-slate-400", textClass: "text-muted" },
+] as const;
+
+function formatWeekRangeLabel(weekStartYmd: string): string {
+  return formatTanggal(`${weekStartYmd}T00:00:00.000+07:00`);
+}
+
+export function DashboardPage() {
+  const [weeks, setWeeks] = useState(8);
+
+  const query = useQuery({
+    queryKey: ["dashboard", "summary", weeks],
+    queryFn: () => getDashboardSummary(weeks),
+  });
+
+  const totalCustomers = query.data
+    ? query.data.priorityDistribution.HIGH +
+      query.data.priorityDistribution.MEDIUM +
+      query.data.priorityDistribution.LOW +
+      query.data.priorityDistribution.NONE
+    : 0;
+
+  return (
+    <AppShell>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-text">Dashboard Ringkasan</h1>
+            <p className="mt-1 text-sm text-muted">
+              Ringkasan status reminder, distribusi prioritas follow-up, dan tingkat respons mingguan.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <label htmlFor="dashboard-weeks" className="text-xs font-medium text-muted">
+              Rentang waktu
+            </label>
+            <select
+              id="dashboard-weeks"
+              value={weeks}
+              onChange={(e) => setWeeks(Number(e.target.value))}
+              className="rounded-lg border border-border bg-white px-3 py-2 text-sm text-text"
+            >
+              <option value={4}>4 minggu</option>
+              <option value={8}>8 minggu</option>
+              <option value={12}>12 minggu</option>
+              <option value={26}>26 minggu</option>
+            </select>
+          </div>
+        </div>
+
+        {query.isLoading ? (
+          <div className="space-y-4 rounded-xl border border-border bg-white p-6">
+            <Skeleton className="h-6 w-1/3" />
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Skeleton className="h-20 w-full" />
+              <Skeleton className="h-20 w-full" />
+              <Skeleton className="h-20 w-full" />
+              <Skeleton className="h-20 w-full" />
+            </div>
+            <Skeleton className="h-32 w-full" />
+          </div>
+        ) : query.isError || !query.data ? (
+          <ErrorState
+            message={query.error instanceof Error ? query.error.message : "Gagal memuat ringkasan."}
+            onRetry={() => {
+              void query.refetch();
+            }}
+          />
+        ) : (
+          <div className="space-y-6">
+            <section className="rounded-xl border border-border bg-white p-5">
+              <h2 className="text-lg font-bold text-text">Ringkasan Status Reminder</h2>
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {STATUS_CARDS.map((card) => (
+                  <div
+                    key={card.key}
+                    className={`rounded-xl border p-4 ${card.tone}`}
+                  >
+                    <div className="text-xs font-medium">{card.label}</div>
+                    <div className="mt-1 text-2xl font-bold">
+                      {query.data.remindersByStatus[card.key]}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="rounded-xl border border-border bg-white p-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-lg font-bold text-text">Distribusi Prioritas Customer</h2>
+                <span className="text-xs text-muted">Total customer: {totalCustomers}</span>
+              </div>
+              <div className="mt-4 space-y-3">
+                {PRIORITY_ROWS.map((row) => {
+                  const count = query.data.priorityDistribution[row.key];
+                  const pct = totalCustomers > 0 ? Math.round((count / totalCustomers) * 100) : 0;
+                  return (
+                    <div key={row.key} className="space-y-1">
+                      <div className="flex items-center justify-between gap-2 text-sm">
+                        <span className={`font-semibold ${row.textClass}`}>{row.label}</span>
+                        <span className="font-medium text-text">
+                          {count} ({pct}%)
+                        </span>
+                      </div>
+                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-surface">
+                        <div
+                          className={`h-full rounded-full ${row.barClass}`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="rounded-xl border border-border bg-white p-5">
+              <h2 className="text-lg font-bold text-text">Tingkat Respons per Minggu</h2>
+              <p className="mt-1 text-xs text-muted">
+                Dihitung mulai Senin WIB dari reminder yang selesai (Direspons vs Tidak Merespons).
+              </p>
+              <div className="mt-4 divide-y divide-border">
+                {query.data.weeklyResponseRate.map((item) => {
+                  const total = item.responded + item.noResponse;
+                  const pct = item.rate === null ? null : Math.round(item.rate * 100);
+                  return (
+                    <div key={item.weekStart} className="space-y-1.5 py-3">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                        <span className="font-medium text-text">
+                          Minggu {formatWeekRangeLabel(item.weekStart)}
+                        </span>
+                        <div className="flex items-center gap-3">
+                          <span className="text-xs text-muted">
+                            {item.responded} / {total} direspons
+                          </span>
+                          <span className="min-w-[3rem] text-right font-bold text-text">
+                            {pct === null ? "—" : `${pct}%`}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-surface">
+                        <div
+                          className="h-full rounded-full bg-primary"
+                          style={{ width: `${pct ?? 0}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
+        )}
+      </div>
+    </AppShell>
+  );
+}
