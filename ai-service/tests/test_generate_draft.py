@@ -89,7 +89,12 @@ def test_generate_draft_gemini_success_matches_fixture_shape() -> None:
     expected_fixture = json.loads(
         (FIXTURES_DIR / "generate_draft_response.json").read_text(encoding="utf-8")
     )
-    stub = _StubGeminiClient([expected_fixture["draft"]])
+    valid_v2_draft = (
+        "Halo Bapak/Ibu Siti Aminah, kami dari Gymnasyum ingin mengingatkan jadwal kelas "
+        "Senam Sehat Pagi pada Selasa, 8 Desember 2026 pukul 07.00 WIB di Studio A bersama "
+        "Coach Sari. Kabari kami ya bila berhalangan hadir. Terima kasih."
+    )
+    stub = _StubGeminiClient([valid_v2_draft])
 
     with _draft_client(client_stub=stub, api_key="secret") as client:
         res = client.post("/generate-draft", json=req_payload, headers={"X-API-Key": "secret"})
@@ -141,11 +146,11 @@ def test_generate_draft_retryable_errors_retry_once_then_template(reason: str) -
 def test_generate_draft_check_failed_retries_then_falls_back_or_succeeds() -> None:
     req_payload = _load_fixture_request()
     bad_time_draft = (
-        "Selamat pagi Bapak/Ibu Siti Aminah, kami mengingatkan kelas Senam Sehat Pagi pada "
+        "Halo Bapak/Ibu Siti Aminah, kami mengingatkan kelas Senam Sehat Pagi pada "
         "Selasa, 8 Desember 2026 pukul 19.00 WIB di Studio A. Terima kasih."
     )
     good_draft = (
-        "Selamat pagi Bapak/Ibu Siti Aminah, kami mengingatkan kelas Senam Sehat Pagi pada "
+        "Halo Bapak/Ibu Siti Aminah, kami mengingatkan kelas Senam Sehat Pagi pada "
         "Selasa, 8 Desember 2026 pukul 07.00 WIB di Studio A. Terima kasih."
     )
 
@@ -164,6 +169,21 @@ def test_generate_draft_check_failed_retries_then_falls_back_or_succeeds() -> No
     assert res_ok.json()["source"] == "gemini"
     assert res_ok.json()["fallback_reason"] is None
     assert len(stub_recover.calls) == 2
+
+
+def test_generate_draft_relative_time_triggers_check_failed() -> None:
+    req_payload = _load_fixture_request()
+    relative_draft = (
+        "Halo Bapak/Ibu Siti Aminah, jangan lupa besok ada kelas Senam Sehat Pagi pada "
+        "Selasa, 8 Desember 2026 pukul 07.00 WIB di Studio A. Terima kasih."
+    )
+    stub = _StubGeminiClient([relative_draft, relative_draft])
+    with _draft_client(client_stub=stub, api_key="secret") as client:
+        res = client.post("/generate-draft", json=req_payload, headers={"X-API-Key": "secret"})
+    assert res.status_code == 200
+    assert res.json()["source"] == "template"
+    assert res.json()["fallback_reason"] == "check_failed"
+    assert len(stub.calls) == 2
 
 
 def test_generate_draft_disabled_or_empty_key_skips_gemini() -> None:

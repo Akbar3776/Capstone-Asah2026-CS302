@@ -157,6 +157,49 @@ def test_checker_detects_each_fault() -> None:
 
 
 @pytest.mark.parametrize(
+    "phrase",
+    [
+        "besok",
+        "Besok",
+        "lusa",
+        "kemarin",
+        "hari ini",
+        "nanti malam",
+        "pagi ini",
+        "siang ini",
+        "sore ini",
+        "malam ini",
+        "minggu ini",
+        "minggu depan",
+        "bulan depan",
+        "Selamat pagi",
+        "selamat siang",
+        "Selamat Sore",
+        "selamat malam",
+    ],
+)
+def test_checker_detects_relative_time_phrases(phrase: str) -> None:
+    req = _make_request()
+    draft = f"{phrase}, {render_template(req)}"
+    assert "relative_time" in check_draft(draft, req)
+
+
+def test_checker_ignores_relative_phrases_in_fields_and_formatted_date() -> None:
+    req_class = _make_request(
+        class_name="Senam Besok Pagi Ini",
+        location="Studio Selamat Pagi",
+        coach_name="Coach Hari Ini",
+        date="2026-12-13",
+    )
+    draft_class = render_template(req_class)
+    assert "Minggu, 13 Desember 2026" in draft_class
+    assert check_draft(draft_class, req_class) == []
+
+    req_word = _make_request(class_name="Yoga Minggu Ini", date="2026-12-13")
+    assert check_draft(render_template(req_word), req_word) == []
+
+
+@pytest.mark.parametrize(
     "bad_payload",
     [
         {

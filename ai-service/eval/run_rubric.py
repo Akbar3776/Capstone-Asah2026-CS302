@@ -38,10 +38,11 @@ def run_rubric(
     *,
     dry_run: bool,
     delay_s: float,
-) -> list[dict[str, str]]:
+) -> tuple[list[dict[str, str]], int]:
     if str(AI_SERVICE_DIR) not in sys.path:
         sys.path.insert(0, str(AI_SERVICE_DIR))
 
+    import app.draft.service as service_mod
     from app.config import get_settings
     from app.draft.checker import check_draft
     from app.draft.models import GenerateDraftRequest
@@ -50,34 +51,48 @@ def run_rubric(
     cases = json.loads(cases_path.read_text(encoding="utf-8"))
     service = DraftService(get_settings())
     rows: list[dict[str, str]] = []
+    relative_time_rejects = 0
 
-    for idx, item in enumerate(cases):
-        req = GenerateDraftRequest.model_validate(item["request"])
-        resp = service.generate(req, force_template=dry_run)
-        issues = check_draft(resp.draft, req)
+    original_check = service_mod.check_draft
 
-        jadwal_benar = not any(issue in SCHEDULE_ISSUES for issue in issues)
-        panjang_ok = "length_out_of_range" not in issues
+    def _counting_check(draft: str, req: GenerateDraftRequest) -> list[str]:
+        nonlocal relative_time_rejects
+        issues = original_check(draft, req)
+        if "relative_time" in issues:
+            relative_time_rejects += 1
+        return issues
 
-        rows.append(
-            {
-                "case_id": str(item["case_id"]),
-                "segment": req.customer.segment,
-                "priority": req.priority,
-                "message_type": req.message_type,
-                "source": resp.source,
-                "fallback_reason": resp.fallback_reason or "",
-                "draft": resp.draft,
-                "jadwal_benar": str(jadwal_benar),
-                "panjang_ok": str(panjang_ok),
-                "sopan": "",
-                "ringkas": "",
-                "nada_sesuai": "",
-                "lulus": "",
-            }
-        )
-        if not dry_run and delay_s > 0.0 and idx < len(cases) - 1:
-            time.sleep(delay_s)
+    service_mod.check_draft = _counting_check
+    try:
+        for idx, item in enumerate(cases):
+            req = GenerateDraftRequest.model_validate(item["request"])
+            resp = service.generate(req, force_template=dry_run)
+            issues = check_draft(resp.draft, req)
+
+            jadwal_benar = not any(issue in SCHEDULE_ISSUES for issue in issues)
+            panjang_ok = "length_out_of_range" not in issues
+
+            rows.append(
+                {
+                    "case_id": str(item["case_id"]),
+                    "segment": req.customer.segment,
+                    "priority": req.priority,
+                    "message_type": req.message_type,
+                    "source": resp.source,
+                    "fallback_reason": resp.fallback_reason or "",
+                    "draft": resp.draft,
+                    "jadwal_benar": str(jadwal_benar),
+                    "panjang_ok": str(panjang_ok),
+                    "sopan": "",
+                    "ringkas": "",
+                    "nada_sesuai": "",
+                    "lulus": "",
+                }
+            )
+            if not dry_run and delay_s > 0.0 and idx < len(cases) - 1:
+                time.sleep(delay_s)
+    finally:
+        service_mod.check_draft = original_check
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with out_path.open("w", encoding="utf-8", newline="") as handle:
@@ -85,7 +100,7 @@ def run_rubric(
         writer.writeheader()
         writer.writerows(rows)
 
-    return rows
+    return rows, relative_time_rejects
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -105,7 +120,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     delay_s = 0.0 if args.dry_run else (1.0 if args.delay is None else args.delay)
-    rows = run_rubric(args.cases, args.out, dry_run=args.dry_run, delay_s=delay_s)
+    rows, relative_time_rejects = run_rubric(
+        args.cases, args.out, dry_run=args.dry_run, delay_s=delay_s
+    )
 
     gemini_count = sum(1 for r in rows if r["source"] == "gemini")
     template_count = sum(1 for r in rows if r["source"] == "template")
@@ -115,7 +132,8 @@ def main(argv: list[str] | None = None) -> int:
     print(
         f"Evaluated {len(rows)} cases (dry_run={args.dry_run}): "
         f"gemini={gemini_count}, template={template_count}, "
-        f"jadwal_benar={jadwal_ok}/{len(rows)}, panjang_ok={panjang_ok}/{len(rows)}"
+        f"jadwal_benar={jadwal_ok}/{len(rows)}, panjang_ok={panjang_ok}/{len(rows)}, "
+        f"relative_time_rejects={relative_time_rejects}"
     )
     return 0
 
