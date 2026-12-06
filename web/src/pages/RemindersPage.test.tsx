@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../auth/AuthProvider.tsx";
 import * as apiModule from "../lib/api.ts";
+import { toDateKeyWib } from "../lib/format.ts";
 import { RemindersPage } from "./RemindersPage.tsx";
 
 function LocationEcho() {
@@ -187,5 +188,98 @@ describe("RemindersPage", () => {
     fail = false;
     await user.click(screen.getByRole("button", { name: /Coba lagi/i }));
     expect(await screen.findByText("Belum ada reminder")).toBeInTheDocument();
+  });
+
+  it("defaults from to today WIB, removes from when showPast is checked, keeps explicit fromDate, and formats dates in Indonesian", async () => {
+    const user = userEvent.setup();
+    const todayWib = toDateKeyWib(new Date());
+    const expectedDefaultFrom = `${todayWib}T00:00:00.000+07:00`;
+
+    const apiMock = vi.spyOn(apiModule, "apiFetch").mockImplementation((path: string) => {
+      if (path === "/api/auth/me") {
+        return Promise.resolve({
+          admin: { id: "a1", email: "admin@gym.local", name: "Admin" },
+        });
+      }
+      if (path.startsWith("/api/reminders")) {
+        return Promise.resolve({
+          data: [
+            {
+              id: "r1",
+              type: "REMINDER",
+              status: "SCHEDULED",
+              customer: { id: "c1", name: "Siti Aminah" },
+              schedule: { id: "s1", className: "Senam Pagi", date: "2026-12-08", time: "07:00" },
+              hasDraft: false,
+              draftIsStale: false,
+              sentAt: null,
+              closedAt: null,
+            },
+          ],
+          pagination: { page: 1, pageSize: 20, totalItems: 1, totalPages: 1 },
+        });
+      }
+      if (path.startsWith("/api/schedules")) {
+        return Promise.resolve({
+          data: [
+            {
+              id: "s1",
+              className: "Senam Pagi",
+              sessionType: "GROUP_CLASS",
+              date: "2026-12-08",
+              time: "07:00",
+              startsAt: "2026-12-08T00:00:00.000Z",
+              durationMinutes: 60,
+              coachName: null,
+              location: null,
+              capacity: 15,
+            },
+          ],
+          pagination: { page: 1, pageSize: 20, totalItems: 1, totalPages: 1 },
+        });
+      }
+      return Promise.resolve({
+        data: [],
+        pagination: { page: 1, pageSize: 20, totalItems: 0, totalPages: 0 },
+      });
+    });
+
+    renderRemindersPage();
+
+    expect(await screen.findByText("Siti Aminah")).toBeInTheDocument();
+    expect(screen.getByText(/Selasa, 8 Desember 2026, 07\.00 WIB/)).toBeInTheDocument();
+    expect(screen.queryByText(/2026-12-08 07:00 WIB/)).not.toBeInTheDocument();
+
+    const reminderCalls = () =>
+      apiMock.mock.calls
+        .map(([callPath]) => String(callPath))
+        .filter((callPath) => callPath.startsWith("/api/reminders"));
+
+    await waitFor(() => {
+      const firstCall = decodeURIComponent(reminderCalls()[0] ?? "");
+      expect(firstCall).toContain(`from=${expectedDefaultFrom}`);
+    });
+
+    await user.click(screen.getByRole("button", { name: /Tambah reminder/i }));
+    expect(
+      await screen.findByRole("option", { name: "Senam Pagi — Selasa, 8 Desember 2026, 07.00 WIB" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Batal" }));
+
+    const callCountBeforePast = reminderCalls().length;
+    await user.click(screen.getByLabelText("Tampilkan yang sudah lewat"));
+    await waitFor(() => {
+      expect(reminderCalls().length).toBeGreaterThan(callCountBeforePast);
+    });
+    const pastCall = decodeURIComponent(reminderCalls().at(-1) ?? "");
+    expect(pastCall).not.toContain("from=");
+
+    const callCountBeforeExplicit = reminderCalls().length;
+    await user.type(screen.getByLabelText("Dari tanggal"), "2026-06-01");
+    await waitFor(() => {
+      expect(reminderCalls().length).toBeGreaterThan(callCountBeforeExplicit);
+    });
+    const explicitCall = decodeURIComponent(reminderCalls().at(-1) ?? "");
+    expect(explicitCall).toContain("from=2026-06-01T00:00:00.000+07:00");
   });
 });
