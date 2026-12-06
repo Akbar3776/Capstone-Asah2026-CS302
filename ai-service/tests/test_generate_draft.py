@@ -275,14 +275,21 @@ def test_google_genai_client_error_mapping(monkeypatch: pytest.MonkeyPatch) -> N
 
     captured_kwargs: dict[str, object] = {}
 
+    client_calls = 0
+
     def _fake_client(**kwargs: object) -> MagicMock:
+        nonlocal client_calls
+        client_calls += 1
         captured_kwargs.update(kwargs)
         return fake_sdk
 
     monkeypatch.setattr("app.draft.gemini.genai.Client", _fake_client)
     client = GoogleGenAIClient(api_key="dummy", model="gemini-3.5-flash-lite")
     assert client.generate("sys", "usr", 6.0) == "Halo Bapak/Ibu Siti Aminah..."
-    http_options = captured_kwargs["http_options"]
+    assert client_calls == 1
+    assert captured_kwargs.get("api_key") == "dummy"
+    config = fake_models.generate_content.call_args.kwargs["config"]
+    http_options = config.http_options
     assert getattr(http_options, "timeout", None) == 6000
     assert getattr(http_options, "headers", None) == {"X-Server-Timeout": "10"}
     retry_options = getattr(http_options, "retry_options", None)
@@ -293,6 +300,7 @@ def test_google_genai_client_error_mapping(monkeypatch: pytest.MonkeyPatch) -> N
         client.generate("sys", "usr", 6.0)
     assert exc_403.value.reason == "invalid_key"
     assert exc_403.value.retryable is False
+    assert client_calls == 1
 
     fake_models.generate_content.side_effect = errors.APIError(429, {"error": {"message": "limit"}})
     with pytest.raises(GeminiCallError) as exc_429:

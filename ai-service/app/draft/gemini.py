@@ -22,25 +22,23 @@ class GoogleGenAIClient:
     def __init__(self, api_key: str, model: str) -> None:
         self._api_key = api_key
         self._model = model
+        self._client = genai.Client(api_key=api_key)
 
     def generate(self, system_instruction: str, user_prompt: str, timeout_s: float) -> str:
         timeout_ms = max(1, int(timeout_s * 1000))
         server_deadline_s = max(10, math.ceil(timeout_s))
-        client = genai.Client(
-            api_key=self._api_key,
+        config = types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            max_output_tokens=400,
+            temperature=0.4,
             http_options=types.HttpOptions(
                 timeout=timeout_ms,
                 headers={"X-Server-Timeout": str(server_deadline_s)},
                 retry_options=types.HttpRetryOptions(attempts=1),
             ),
         )
-        config = types.GenerateContentConfig(
-            system_instruction=system_instruction,
-            max_output_tokens=400,
-            temperature=0.4,
-        )
         try:
-            response = client.models.generate_content(
+            response = self._client.models.generate_content(
                 model=self._model,
                 contents=user_prompt,
                 config=config,
