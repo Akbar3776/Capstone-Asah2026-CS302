@@ -307,4 +307,110 @@ describe("ai-client & mock-ai-server (T48)", () => {
     expect(draft.content).toContain("Siti Aminah");
     expect(draft.content).toContain("Senam Sehat Pagi");
   });
+
+  it("returns 404 for POST /__mode when control mode is disabled", async () => {
+    const mock = await startMockAiServer(0, { apiKey: "mock-key" });
+    cleanups.push(mock.close);
+
+    const res = await fetch(`${mock.url}/__mode`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-API-Key": "mock-key",
+      },
+      body: JSON.stringify({ mode: "down" }),
+    });
+    expect(res.status).toBe(404);
+  });
+
+  it("toggles 503 down mode via POST /__mode when control mode is enabled and requires valid key", async () => {
+    const mock = await startMockAiServer(0, { apiKey: "mock-key", enableControl: true });
+    cleanups.push(mock.close);
+
+    const unauthRes = await fetch(`${mock.url}/__mode`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "down" }),
+    });
+    expect(unauthRes.status).toBe(401);
+
+    const downRes = await fetch(`${mock.url}/__mode`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-API-Key": "mock-key",
+      },
+      body: JSON.stringify({ mode: "down" }),
+    });
+    expect(downRes.status).toBe(200);
+
+    const client = createAiClient({
+      baseUrl: mock.url,
+      apiKey: "mock-key",
+      predictTimeoutMs: 2000,
+      draftTimeoutMs: 2000,
+    });
+
+    await expect(
+      client.predict([
+        {
+          customerId: "10000000-0000-4000-8000-000000000001",
+          features: {
+            days_since_last_visit: 10,
+            visits_30d: 1,
+            visits_90d: 3,
+            no_show_rate_90d: 0.1,
+            cancel_rate_90d: 0,
+            reminders_sent_90d: 1,
+            response_rate_90d: 1,
+            consecutive_no_response: 0,
+            tenure_days: 30,
+          },
+        },
+      ]),
+    ).rejects.toMatchObject({ status: 503, code: "AI_SERVICE_UNAVAILABLE" });
+
+    await expect(
+      client.generateDraft({
+        customer: { name: "Siti", segment: "LANSIA" },
+        schedule: {
+          className: "Senam Pagi",
+          date: "2026-12-08",
+          time: "07:00",
+          location: null,
+          coachName: null,
+        },
+        priority: "HIGH",
+        messageType: "REMINDER",
+      }),
+    ).rejects.toMatchObject({ status: 503, code: "AI_SERVICE_UNAVAILABLE" });
+
+    const okRes = await fetch(`${mock.url}/__mode`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-API-Key": "mock-key",
+      },
+      body: JSON.stringify({ mode: "ok" }),
+    });
+    expect(okRes.status).toBe(200);
+
+    const predAfterOk = await client.predict([
+      {
+        customerId: "10000000-0000-4000-8000-000000000001",
+        features: {
+          days_since_last_visit: 10,
+          visits_30d: 1,
+          visits_90d: 3,
+          no_show_rate_90d: 0.1,
+          cancel_rate_90d: 0,
+          reminders_sent_90d: 1,
+          response_rate_90d: 1,
+          consecutive_no_response: 0,
+          tenure_days: 30,
+        },
+      },
+    ]);
+    expect(predAfterOk.predictions).toHaveLength(1);
+  });
 });
