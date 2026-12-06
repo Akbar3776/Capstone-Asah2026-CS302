@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+tests
+eval
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
