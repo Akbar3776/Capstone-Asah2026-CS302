@@ -1,16 +1,19 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   SEGMENT_LABELS,
+  deleteCustomer,
   listCustomers,
+  type CustomerListItem,
   type CustomerSortBy,
   type PriorityFilter,
   type Segment,
 } from "../api/customers.ts";
 import { AppShell } from "../components/AppShell.tsx";
+import { CustomerForm } from "../components/CustomerForm.tsx";
 import { PriorityBadge } from "../components/PriorityBadge.tsx";
-import { Button, EmptyState, ErrorState, Skeleton } from "../components/ui.tsx";
+import { Button, ConfirmDialog, EmptyState, ErrorState, Skeleton } from "../components/ui.tsx";
 import { formatTanggal } from "../lib/format.ts";
 
 const REMINDER_STATUS_LABELS: Record<string, string> = {
@@ -30,7 +33,11 @@ export function CustomersPage() {
   const page = Math.max(1, Number(searchParams.get("page") ?? "1") || 1);
 
   const [searchInput, setSearchInput] = useState(qParam);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingCustomer, setEditingCustomer] = useState<CustomerListItem | null>(null);
+  const [deletingCustomer, setDeletingCustomer] = useState<CustomerListItem | null>(null);
   const debounceRef = useRef<number | null>(null);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     return () => {
@@ -83,6 +90,24 @@ export function CustomersPage() {
       }),
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => deleteCustomer(id),
+    onSuccess: async () => {
+      setDeletingCustomer(null);
+      await queryClient.invalidateQueries({ queryKey: ["customers"] });
+    },
+  });
+
+  function openCreateForm() {
+    setEditingCustomer(null);
+    setFormOpen(true);
+  }
+
+  function openEditForm(customer: CustomerListItem) {
+    setEditingCustomer(customer);
+    setFormOpen(true);
+  }
+
   return (
     <AppShell>
       <div className="space-y-4">
@@ -93,7 +118,7 @@ export function CustomersPage() {
               Prioritas adalah rekomendasi model, bukan keputusan final.
             </p>
           </div>
-          <Button type="button" onClick={() => undefined}>
+          <Button type="button" onClick={openCreateForm}>
             Tambah customer
           </Button>
         </div>
@@ -198,7 +223,7 @@ export function CustomersPage() {
             title="Belum ada customer"
             description="Tambahkan customer baru atau ubah filter pencarian Anda."
             action={
-              <Button type="button" onClick={() => undefined}>
+              <Button type="button" onClick={openCreateForm}>
                 Tambah customer
               </Button>
             }
@@ -215,6 +240,7 @@ export function CustomersPage() {
                     <th className="px-4 py-3 font-semibold">Kunjungan Terakhir</th>
                     <th className="px-4 py-3 font-semibold">Status Reminder</th>
                     <th className="px-4 py-3 font-semibold">Sisa Sesi</th>
+                    <th className="px-4 py-3 font-semibold">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -253,6 +279,26 @@ export function CustomersPage() {
                         </span>
                         {customer.remainingSessions}
                       </td>
+                      <td className="block py-2 md:table-cell md:px-4 md:py-3">
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            variant="secondary"
+                            aria-label={`Ubah ${customer.name}`}
+                            className="px-2.5 py-1 text-xs"
+                            onClick={() => openEditForm(customer)}
+                          >
+                            Ubah
+                          </Button>
+                          <Button
+                            variant="danger"
+                            aria-label={`Hapus ${customer.name}`}
+                            className="px-2.5 py-1 text-xs"
+                            onClick={() => setDeletingCustomer(customer)}
+                          >
+                            Hapus
+                          </Button>
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -285,6 +331,31 @@ export function CustomersPage() {
           </>
         )}
       </div>
+
+      <CustomerForm
+        key={editingCustomer?.id ?? (formOpen ? "new-open" : "new-closed")}
+        open={formOpen}
+        customer={editingCustomer}
+        onClose={() => {
+          setFormOpen(false);
+          setEditingCustomer(null);
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deletingCustomer)}
+        title="Hapus customer?"
+        message="Hapus customer akan menghapus histori jadwal & reminder-nya."
+        confirmLabel="Hapus"
+        danger
+        loading={deleteMutation.isPending}
+        onConfirm={() => {
+          if (deletingCustomer) {
+            deleteMutation.mutate(deletingCustomer.id);
+          }
+        }}
+        onCancel={() => setDeletingCustomer(null)}
+      />
     </AppShell>
   );
 }
