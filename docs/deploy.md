@@ -68,3 +68,20 @@ Untuk berhenti, tekan **`Ctrl+C`**. Trap di `scripts/demo.sh` otomatis menghenti
 - **Permukaan jaringan:** Hanya port backend (`3000`) yang diteruskan ke tunnel. PostgreSQL (`127.0.0.1:5433`) dan AI service (`127.0.0.1:7860`) hanya mendengarkan di loopback lokal dan tidak dapat diakses langsung dari jaringan luar.
 - **Akses publik halaman login:** Karena `APP_URL` dapat dibuka oleh siapa saja yang mengetahui alamatnya, pastikan `ADMIN_PASSWORD` dan `JWT_SECRET` kuat serta rate limit login tetap aktif (`TRUST_PROXY_HOPS=1`).
 - **Cadangan quick tunnel:** Jika `TUNNEL_TOKEN` kosong di `.env` root, `scripts/demo.sh` otomatis jatuh ke `cloudflared tunnel --url http://localhost:3000` (URL acak `*.trycloudflare.com` untuk pengujian darurat, tanpa SLA dan terbatas koneksi bersamaan).
+
+## 7. Sebelum Demo
+
+Lakukan daftar periksa kesiapan ini sebelum sesi presentasi/demo dimulai:
+
+1. **Daya & tidur laptop:** Colokkan laptop demo ke kabel listrik dan matikan mode sleep/hibernate selama sesi demo berlangsung.
+2. **Koneksi internet:** Pastikan koneksi internet laptop stabil (atau siapkan tethering cadangan).
+3. **Jalankan stack ≥10 menit lebih awal:**
+   ```bash
+   bash scripts/demo.sh
+   ```
+4. **Jalankan pengecekan kesiapan (`warmup.sh`):** Di terminal terpisah, pastikan seluruh komponen (`backend-health`, `web-root`, dan `ai-service-health`) membalas HTTP `200`:
+   ```bash
+   APP_URL=https://gymnasyum.akbar3776.me bash scripts/warmup.sh
+   ```
+5. **Uji dari jaringan lain:** Buka `APP_URL` dari ponsel menggunakan **data seluler** (bukan Wi-Fi yang sama) untuk memastikan tunnel publik dapat diakses dari luar jaringan lokal.
+6. **Rencana cadangan:** Jika koneksi internet atau tunnel terganggu di tengah demo, lanjutkan demo langsung lewat `http://localhost:3000` di laptop yang sama, atau putar video demo cadangan (T69).
