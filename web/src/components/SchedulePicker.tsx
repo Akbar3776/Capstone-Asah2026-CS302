@@ -33,12 +33,18 @@ export function SchedulePicker({
 
   const schedulesQuery = useQuery({
     queryKey: ["schedules", "picker-by-date", selectedDate],
-    queryFn: () =>
-      listSchedules({
-        from: `${selectedDate}T00:00:00.000+07:00`,
+    queryFn: () => {
+      const now = new Date();
+      const from =
+        selectedDate === toDateKeyWib(now)
+          ? now.toISOString()
+          : `${selectedDate}T00:00:00.000+07:00`;
+      return listSchedules({
+        from,
         to: `${selectedDate}T23:59:59.999+07:00`,
         pageSize: 100,
-      }),
+      });
+    },
     enabled: Boolean(selectedDate),
   });
 
@@ -63,7 +69,10 @@ export function SchedulePicker({
             type="date"
             min={todayWib}
             value={selectedDate}
-            onChange={(e) => setDateOverride(e.target.value)}
+            onChange={(e) => {
+              setDateOverride(e.target.value);
+              onChange(currentSchedule?.id ?? "");
+            }}
             className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-text"
             {...controlProps}
           />
