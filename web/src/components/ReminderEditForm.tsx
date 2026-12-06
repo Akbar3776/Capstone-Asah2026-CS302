@@ -1,9 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { updateReminder, type ReminderType } from "../api/reminders.ts";
-import { listSchedules } from "../api/schedules.ts";
+import {
+  updateReminder,
+  type ReminderDetailResponse,
+  type ReminderType,
+} from "../api/reminders.ts";
+import { getScheduleDetail } from "../api/schedules.ts";
 import { ApiError } from "../lib/api.ts";
-import { formatTanggalJam } from "../lib/format.ts";
+import { SchedulePicker } from "./SchedulePicker.tsx";
 import { Button, Field } from "./ui.tsx";
 
 interface ReminderEditFormProps {
@@ -31,10 +35,14 @@ export function ReminderEditForm({
     setScheduleId(currentScheduleId);
   }
 
-  const schedulesQuery = useQuery({
-    queryKey: ["schedules", "upcoming-for-reminder-edit"],
-    queryFn: () => listSchedules({ page: 1 }),
+  const cachedSchedule =
+    queryClient.getQueryData<ReminderDetailResponse>(["reminder", reminderId])?.schedule ?? null;
+  const currentScheduleQuery = useQuery({
+    queryKey: ["schedule", "reminder-edit-current", currentScheduleId],
+    queryFn: async () => (await getScheduleDetail(currentScheduleId)).schedule,
+    enabled: !cachedSchedule && Boolean(currentScheduleId),
   });
+  const currentSchedule = cachedSchedule ?? currentScheduleQuery.data ?? null;
 
   const mutation = useMutation({
     mutationFn: () => updateReminder(reminderId, { type, scheduleId }),
@@ -74,37 +82,29 @@ export function ReminderEditForm({
       ) : null}
 
       <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="edit-reminder-type" label="Ubah tipe reminder">
-            {(controlProps) => (
-              <select
-                value={type}
-                onChange={(e) => setType(e.target.value as ReminderType)}
-                className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-text"
-                {...controlProps}
-              >
-                <option value="REMINDER">Pengingat Kelas</option>
-                <option value="FOLLOW_UP">Follow-up</option>
-              </select>
-            )}
-          </Field>
+        <Field id="edit-reminder-type" label="Ubah tipe reminder">
+          {(controlProps) => (
+            <select
+              value={type}
+              onChange={(e) => setType(e.target.value as ReminderType)}
+              className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-text sm:max-w-xs"
+              {...controlProps}
+            >
+              <option value="REMINDER">Pengingat Kelas</option>
+              <option value="FOLLOW_UP">Follow-up</option>
+            </select>
+          )}
+        </Field>
 
-          <Field id="edit-reminder-schedule" label="Ubah jadwal reminder">
-            {(controlProps) => (
-              <select
-                value={scheduleId}
-                onChange={(e) => setScheduleId(e.target.value)}
-                className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-text"
-                {...controlProps}
-              >
-                {(schedulesQuery.data?.data ?? []).map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.className} — {formatTanggalJam(s.startsAt)}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <SchedulePicker
+            id="edit-reminder-schedule"
+            dateInputId="edit-reminder-schedule-date"
+            label="Ubah jadwal reminder"
+            value={scheduleId}
+            onChange={setScheduleId}
+            currentSchedule={currentSchedule}
+          />
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">

@@ -61,10 +61,14 @@ export const SESSION_TYPE_LABELS: Record<SessionType, string> = {
   PRIVATE: "Private",
 };
 
-export function listSchedules(params: { from?: string; page?: number } = {}): Promise<ScheduleListResponse> {
+export function listSchedules(
+  params: { from?: string; to?: string; page?: number; pageSize?: number } = {},
+): Promise<ScheduleListResponse> {
   const search = new URLSearchParams();
   if (params.from) search.set("from", params.from);
+  if (params.to) search.set("to", params.to);
   if (params.page) search.set("page", String(params.page));
+  if (params.pageSize) search.set("pageSize", String(params.pageSize));
   const qs = search.toString();
   return apiFetch<ScheduleListResponse>(qs ? `/api/schedules?${qs}` : "/api/schedules");
 }

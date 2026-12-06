@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { listCustomers } from "../api/customers.ts";
+import { getCustomerDetail, listCustomers, SEGMENT_LABELS } from "../api/customers.ts";
 import {
   REMINDER_STATUS_LABELS,
   REMINDER_TYPE_LABELS,
@@ -12,8 +12,8 @@ import {
   type ReminderStatus,
   type ReminderType,
 } from "../api/reminders.ts";
-import { listSchedules } from "../api/schedules.ts";
 import { AppShell } from "../components/AppShell.tsx";
+import { SchedulePicker } from "../components/SchedulePicker.tsx";
 import {
   Button,
   ConfirmDialog,
@@ -62,6 +62,12 @@ interface CreateReminderDialogProps {
 function CreateReminderDialog({ open, initialCustomerId, onClose }: CreateReminderDialogProps) {
   const queryClient = useQueryClient();
   const [customerId, setCustomerId] = useState(initialCustomerId);
+  const [selectedCustomer, setSelectedCustomer] = useState<{
+    id: string;
+    name: string;
+    phone: string;
+  } | null>(null);
+  const [customerSearch, setCustomerSearch] = useState("");
   const [scheduleId, setScheduleId] = useState("");
   const [type, setType] = useState<ReminderType>("REMINDER");
   const [formError, setFormError] = useState<string | null>(null);
@@ -85,16 +91,27 @@ function CreateReminderDialog({ open, initialCustomerId, onClose }: CreateRemind
     }
   }, [open]);
 
-  const customersQuery = useQuery({
-    queryKey: ["customers", "select-options"],
-    queryFn: () => listCustomers({ pageSize: 100 }),
-    enabled: open,
+  const initialCustomerQuery = useQuery({
+    queryKey: ["customer", "picker-initial", initialCustomerId],
+    queryFn: () => getCustomerDetail(initialCustomerId),
+    enabled: open && Boolean(initialCustomerId),
   });
 
-  const schedulesQuery = useQuery({
-    queryKey: ["schedules", "select-options"],
-    queryFn: () => listSchedules({ page: 1 }),
-    enabled: open,
+  const activeCustomer =
+    selectedCustomer ??
+    (initialCustomerQuery.data && customerId === initialCustomerQuery.data.customer.id
+      ? {
+          id: initialCustomerQuery.data.customer.id,
+          name: initialCustomerQuery.data.customer.name,
+          phone: initialCustomerQuery.data.customer.phone,
+        }
+      : null);
+
+  const trimmedCustomerSearch = customerSearch.trim();
+  const customerSearchQuery = useQuery({
+    queryKey: ["customers", "reminder-picker", trimmedCustomerSearch],
+    queryFn: () => listCustomers({ q: trimmedCustomerSearch, pageSize: 10 }),
+    enabled: open && trimmedCustomerSearch.length > 0,
   });
 
   const createMutation = useMutation({
@@ -111,12 +128,18 @@ function CreateReminderDialog({ open, initialCustomerId, onClose }: CreateRemind
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
+    if (!customerId) {
+      setFormError("Pilih customer terlebih dahulu.");
+      return;
+    }
     createMutation.mutate();
   }
 
   if (!open) {
     return null;
   }
+
+  const candidateCustomers = customerSearchQuery.data?.data ?? [];
 
   return (
     <dialog
@@ -142,43 +165,90 @@ function CreateReminderDialog({ open, initialCustomerId, onClose }: CreateRemind
       ) : null}
 
       <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-        <Field id="reminder-customer" label="Customer">
-          {(controlProps) => (
-            <select
-              required
-              value={customerId}
-              onChange={(e) => setCustomerId(e.target.value)}
-              className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-text"
-              {...controlProps}
-            >
-              <option value="">Pilih customer...</option>
-              {(customersQuery.data?.data ?? []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.phone})
-                </option>
-              ))}
-            </select>
+        <div className="space-y-2">
+          <span className="block text-sm font-medium text-text">Customer</span>
+          {initialCustomerQuery.isLoading && Boolean(initialCustomerId) && !selectedCustomer ? (
+            <p className="text-xs text-muted">Memuat data customer...</p>
+          ) : activeCustomer ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm">
+              <div>
+                <span className="font-semibold text-text">{activeCustomer.name}</span>{" "}
+                <span className="text-xs text-muted">({activeCustomer.phone})</span>
+              </div>
+              <Button
+                variant="secondary"
+                className="px-2.5 py-1 text-xs"
+                onClick={() => {
+                  setSelectedCustomer(null);
+                  setCustomerId("");
+                }}
+              >
+                Ganti
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <Field id="reminder-customer-search" label="Cari customer">
+                {(controlProps) => (
+                  <input
+                    type="search"
+                    value={customerSearch}
+                    onChange={(e) => setCustomerSearch(e.target.value)}
+                    placeholder="Ketik nama atau nomor telepon..."
+                    className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-text"
+                    {...controlProps}
+                  />
+                )}
+              </Field>
+              {trimmedCustomerSearch.length > 0 ? (
+                customerSearchQuery.isLoading ? (
+                  <p className="text-xs text-muted">Mencari customer...</p>
+                ) : candidateCustomers.length === 0 ? (
+                  <p className="text-xs text-muted">Tidak ada customer yang cocok.</p>
+                ) : (
+                  <ul className="max-h-48 divide-y divide-border overflow-y-auto rounded-lg border border-border">
+                    {candidateCustomers.map((c) => (
+                      <li
+                        key={c.id}
+                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"
+                      >
+                        <div>
+                          <div className="font-medium text-text">{c.name}</div>
+                          <div className="text-xs text-muted">
+                            {SEGMENT_LABELS[c.segment]} · {c.phone}
+                          </div>
+                        </div>
+                        <Button
+                          variant="secondary"
+                          aria-label={`Pilih ${c.name}`}
+                          className="px-3 py-1 text-xs"
+                          onClick={() => {
+                            setCustomerId(c.id);
+                            setSelectedCustomer({ id: c.id, name: c.name, phone: c.phone });
+                            setCustomerSearch("");
+                            setFormError(null);
+                          }}
+                        >
+                          Pilih
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              ) : null}
+            </div>
           )}
-        </Field>
+        </div>
 
-        <Field id="reminder-schedule" label="Jadwal">
-          {(controlProps) => (
-            <select
-              required
-              value={scheduleId}
-              onChange={(e) => setScheduleId(e.target.value)}
-              className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-text"
-              {...controlProps}
-            >
-              <option value="">Pilih jadwal mendatang...</option>
-              {(schedulesQuery.data?.data ?? []).map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.className} — {formatTanggalJam(s.startsAt)}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
+        <SchedulePicker
+          id="reminder-schedule"
+          dateInputId="reminder-schedule-date"
+          label="Jadwal"
+          value={scheduleId}
+          onChange={setScheduleId}
+          required
+          placeholder="Pilih jadwal mendatang..."
+        />
 
         <Field id="reminder-type" label="Tipe">
           {(controlProps) => (

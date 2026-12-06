@@ -203,4 +203,128 @@ describe("StatusTimeline & ReminderEditForm", () => {
       await screen.findByText(/Reminder yang sudah dikirim atau selesai tidak dapat diubah/i),
     ).toBeInTheDocument();
   });
+
+  it("keeps current schedule selected across date changes and allows picking a 21st+ schedule on another date (T90 AC 2 & 3)", async () => {
+    const user = userEvent.setup();
+    const apiMock = vi
+      .spyOn(apiModule, "apiFetch")
+      .mockImplementation((path: string, init?: RequestInit) => {
+        if (path === "/api/auth/me") {
+          return Promise.resolve({
+            admin: { id: "a1", email: "admin@gym.local", name: "Admin" },
+          });
+        }
+        if (path.startsWith("/api/schedules") && path.includes("2026-12-20")) {
+          return Promise.resolve({
+            data: [
+              {
+                id: "s21",
+                className: "Zumba Malam 21",
+                sessionType: "GROUP_CLASS",
+                date: "2026-12-20",
+                time: "19:00",
+                startsAt: "2026-12-20T12:00:00.000Z",
+                durationMinutes: 60,
+                coachName: null,
+                location: null,
+                capacity: 20,
+              },
+            ],
+            pagination: { page: 1, pageSize: 100, totalItems: 1, totalPages: 1 },
+          });
+        }
+        if (path.startsWith("/api/schedules")) {
+          return Promise.resolve({
+            data: [],
+            pagination: { page: 1, pageSize: 100, totalItems: 0, totalPages: 0 },
+          });
+        }
+        if (path === "/api/reminders/r1" && !init?.method) {
+          return Promise.resolve({
+            reminder: {
+              id: "r1",
+              customerId: "c1",
+              scheduleId: "s1",
+              type: "REMINDER",
+              status: "SCHEDULED",
+              sentAt: null,
+              closedAt: null,
+              createdAt: "2026-12-06T00:00:00.000Z",
+            },
+            customer: {
+              id: "c1",
+              name: "Siti Aminah",
+              phone: "628111111111",
+              segment: "LANSIA",
+              remainingSessions: 4,
+              joinedAt: "2026-06-01",
+            },
+            schedule: {
+              id: "s1",
+              className: "Senam Pagi",
+              sessionType: "GROUP_CLASS",
+              date: "2026-12-08",
+              time: "07:00",
+              startsAt: "2026-12-08T00:00:00.000Z",
+              durationMinutes: 60,
+              coachName: null,
+              location: null,
+              capacity: 15,
+            },
+            draft: null,
+            events: [],
+          });
+        }
+        if (path === "/api/reminders/r1" && init?.method === "PATCH") {
+          return Promise.resolve({ reminder: { id: "r1" } });
+        }
+        return Promise.reject(new Error(`Unexpected ${path}`));
+      });
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/reminders/r1"]}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/reminders/:id" element={<ReminderDetailPage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const scheduleSelect = (await screen.findByLabelText("Ubah jadwal reminder")) as HTMLSelectElement;
+    expect(scheduleSelect).toHaveValue("s1");
+    expect(
+      screen.getByRole("option", { name: "Senam Pagi — Selasa, 8 Desember 2026, 07.00 WIB" }),
+    ).toBeInTheDocument();
+
+    const dateInput = screen.getByLabelText("Tanggal jadwal") as HTMLInputElement;
+    await user.clear(dateInput);
+    await user.type(dateInput, "2026-12-20");
+
+    expect(
+      await screen.findByRole("option", { name: /Zumba Malam 21 —/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: "Senam Pagi — Selasa, 8 Desember 2026, 07.00 WIB" }),
+    ).toBeInTheDocument();
+    expect(scheduleSelect).toHaveValue("s1");
+
+    await user.selectOptions(scheduleSelect, "s21");
+    await user.click(screen.getByRole("button", { name: /Simpan perubahan reminder/i }));
+
+    await waitFor(() => {
+      expect(apiMock).toHaveBeenCalledWith(
+        "/api/reminders/r1",
+        expect.objectContaining({
+          method: "PATCH",
+          body: JSON.stringify({ type: "REMINDER", scheduleId: "s21" }),
+        }),
+      );
+    });
+  });
 });
