@@ -1,4 +1,5 @@
 import { apiFetch } from "../lib/api.ts";
+import type { ReminderStatus, ReminderStatusEvent, ReminderType } from "./reminders.ts";
 
 export type Segment = "LANSIA" | "IBU" | "MENENGAH_ATAS" | "UMUM";
 export type PriorityLabel = "HIGH" | "MEDIUM" | "LOW";
@@ -110,4 +111,64 @@ export function deleteCustomer(id: string): Promise<void> {
   return apiFetch<void>(`/api/customers/${id}`, {
     method: "DELETE",
   });
+}
+
+export interface PriorityFactor {
+  feature: string;
+  direction?: string;
+  impact?: number;
+}
+
+export interface CustomerDetailResponse {
+  customer: CustomerRecord;
+  priority: (PrioritySummary & {
+    features: Record<string, number> | null;
+    topFactors: PriorityFactor[] | null;
+  }) | null;
+  upcomingSchedules: Array<{
+    bookingId: string;
+    attendance: string;
+    schedule: {
+      id: string;
+      className: string;
+      sessionType: string;
+      date: string;
+      time: string;
+      startsAt: string;
+      durationMinutes: number;
+      coachName: string | null;
+      location: string | null;
+      capacity: number | null;
+    };
+  }>;
+  bookings: Array<{
+    bookingId: string;
+    attendance: string;
+    scheduleId: string;
+    className: string;
+    sessionType: string;
+    date: string;
+    time: string;
+    startsAt: string;
+  }>;
+  reminders: Array<{
+    id: string;
+    type: ReminderType;
+    status: ReminderStatus;
+    sentAt: string | null;
+    closedAt: string | null;
+    hasDraft: boolean;
+    draftIsStale: boolean;
+    schedule: {
+      id: string;
+      className: string;
+      date: string;
+      time: string;
+    };
+    events: ReminderStatusEvent[];
+  }>;
+}
+
+export function getCustomerDetail(id: string): Promise<CustomerDetailResponse> {
+  return apiFetch<CustomerDetailResponse>(`/api/customers/${id}`);
 }
