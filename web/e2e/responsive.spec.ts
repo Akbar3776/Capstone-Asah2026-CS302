@@ -68,7 +68,7 @@ test.describe("responsivitas semua route Phase 4", () => {
     await context.close();
   });
 
-  test("tampilan 360/768/1366 px bebas scroll horizontal di 7 route dan menyimpan 21 screenshot", async ({
+  test("tampilan 360/768/1366 px bebas scroll horizontal di 8 route dan menyimpan 24 screenshot", async ({
     browser,
   }) => {
     const unauthContext = await browser.newContext();
@@ -103,6 +103,22 @@ test.describe("responsivitas semua route Phase 4", () => {
         verifyLoaded: async () => {
           await expect(page.locator('main a[href^="/schedules/"]').first()).toBeVisible();
           await expect(page.getByRole("button", { name: "Tambah jadwal" }).first()).toBeVisible();
+        },
+      },
+      {
+        slug: "dashboard",
+        url: "/dashboard",
+        readyHeading: "Dashboard Ringkasan",
+        verifyLoaded: async () => {
+          await expect(
+            page.getByRole("heading", { name: "Ringkasan Status Reminder" }),
+          ).toBeVisible();
+          await expect(
+            page.getByRole("heading", { name: "Distribusi Prioritas Customer" }),
+          ).toBeVisible();
+          await expect(
+            page.getByRole("heading", { name: "Tingkat Respons per Minggu" }),
+          ).toBeVisible();
         },
       },
       {
