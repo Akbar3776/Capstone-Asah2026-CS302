@@ -341,4 +341,72 @@ describe("RemindersPage", () => {
     expect(scheduledCall).toContain("status=SCHEDULED");
     expect(scheduledCall).toContain(`from=${expectedDefaultFrom}`);
   });
+
+  it("paginates reminders, resets page on filter changes, and clamps out-of-range page", async () => {
+    const user = userEvent.setup();
+    const makeReminder = (id: string, customerName: string) => ({
+      id,
+      type: "REMINDER",
+      status: "SCHEDULED",
+      customer: { id: `c-${id}`, name: customerName },
+      schedule: { id: "s1", className: "Senam Pagi", date: "2026-12-08", time: "07:00" },
+      hasDraft: false,
+      draftIsStale: false,
+      sentAt: null,
+      closedAt: null,
+    });
+
+    vi.spyOn(apiModule, "apiFetch").mockImplementation((path: string) => {
+      if (path === "/api/auth/me") {
+        return Promise.resolve({
+          admin: { id: "a1", email: "admin@gym.local", name: "Admin" },
+        });
+      }
+      if (path.includes("page=2")) {
+        return Promise.resolve({
+          data: [makeReminder("r2", "Budi Halaman 2")],
+          pagination: { page: 2, pageSize: 20, totalItems: 25, totalPages: 2 },
+        });
+      }
+      if (path.includes("page=9")) {
+        return Promise.resolve({
+          data: [],
+          pagination: { page: 9, pageSize: 20, totalItems: 25, totalPages: 2 },
+        });
+      }
+      return Promise.resolve({
+        data: [makeReminder("r1", "Siti Halaman 1")],
+        pagination: { page: 1, pageSize: 20, totalItems: 25, totalPages: 2 },
+      });
+    });
+
+    renderRemindersPage("/reminders?page=9");
+
+    await waitFor(() => {
+      expect(screen.getByTestId("location-search").textContent).toBe("?page=2");
+    });
+    expect(await screen.findByText("Budi Halaman 2")).toBeInTheDocument();
+    expect(screen.getByText("Halaman 2 dari 2 (25 reminder)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Berikutnya" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Sebelumnya" }));
+    expect(await screen.findByText("Siti Halaman 1")).toBeInTheDocument();
+    expect(screen.getByText("Halaman 1 dari 2 (25 reminder)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sebelumnya" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Berikutnya" }));
+    expect(await screen.findByText("Budi Halaman 2")).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Tipe reminder"), "FOLLOW_UP");
+    await waitFor(() => {
+      expect(screen.getByTestId("location-search").textContent).not.toContain("page=2");
+    });
+
+    await user.click(screen.getByRole("button", { name: "Berikutnya" }));
+    expect(await screen.findByText("Budi Halaman 2")).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Tampilkan yang sudah lewat"));
+    await waitFor(() => {
+      expect(screen.getByTestId("location-search").textContent).not.toContain("page=2");
+    });
+  });
 });

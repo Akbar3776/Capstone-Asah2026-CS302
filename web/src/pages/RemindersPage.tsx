@@ -20,6 +20,7 @@ import {
   EmptyState,
   ErrorState,
   Field,
+  Pagination,
   Skeleton,
 } from "../components/ui.tsx";
 import { ApiError } from "../lib/api.ts";
@@ -251,6 +252,19 @@ export function RemindersPage() {
       }),
   });
 
+  const totalPages = query.data?.pagination.totalPages ?? 0;
+  useEffect(() => {
+    if (totalPages > 0 && page > totalPages) {
+      const next = new URLSearchParams(searchParams);
+      if (totalPages <= 1) {
+        next.delete("page");
+      } else {
+        next.set("page", String(totalPages));
+      }
+      setSearchParams(next, { replace: true });
+    }
+  }, [page, totalPages, searchParams, setSearchParams]);
+
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteReminder(id),
     onSuccess: async () => {
@@ -384,57 +398,69 @@ export function RemindersPage() {
             }
           />
         ) : (
-          <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-white">
-            {query.data.data.map((item) => (
-              <div
-                key={item.id}
-                className="flex flex-wrap items-center justify-between gap-4 p-4"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
+          <>
+            <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-white">
+              {query.data.data.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-4 p-4"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        to={`/reminders/${item.id}`}
+                        className="font-semibold text-primary hover:underline"
+                      >
+                        {item.customer.name}
+                      </Link>
+                      <ReminderStatusBadge status={item.status} />
+                      <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted">
+                        {REMINDER_TYPE_LABELS[item.type]}
+                      </span>
+                      {item.draftIsStale ? (
+                        <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+                          Draft perlu diperbarui
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="text-xs text-muted">
+                      {item.schedule.className} ·{" "}
+                      {formatTanggalJam(`${item.schedule.date}T${item.schedule.time}:00+07:00`)} ·{" "}
+                      {item.hasDraft ? "Draft tersedia" : "Belum ada draft"}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
                     <Link
                       to={`/reminders/${item.id}`}
-                      className="font-semibold text-primary hover:underline"
+                      className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-primary hover:bg-surface"
                     >
-                      {item.customer.name}
+                      Buka detail
                     </Link>
-                    <ReminderStatusBadge status={item.status} />
-                    <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted">
-                      {REMINDER_TYPE_LABELS[item.type]}
-                    </span>
-                    {item.draftIsStale ? (
-                      <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
-                        Draft perlu diperbarui
-                      </span>
+                    {item.status === "SCHEDULED" ? (
+                      <Button
+                        variant="danger"
+                        className="px-3 py-1.5 text-xs"
+                        onClick={() => setDeletingReminder(item)}
+                      >
+                        Hapus
+                      </Button>
                     ) : null}
                   </div>
-                  <p className="text-xs text-muted">
-                    {item.schedule.className} ·{" "}
-                    {formatTanggalJam(`${item.schedule.date}T${item.schedule.time}:00+07:00`)} ·{" "}
-                    {item.hasDraft ? "Draft tersedia" : "Belum ada draft"}
-                  </p>
                 </div>
+              ))}
+            </div>
 
-                <div className="flex flex-wrap gap-2">
-                  <Link
-                    to={`/reminders/${item.id}`}
-                    className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-primary hover:bg-surface"
-                  >
-                    Buka detail
-                  </Link>
-                  {item.status === "SCHEDULED" ? (
-                    <Button
-                      variant="danger"
-                      className="px-3 py-1.5 text-xs"
-                      onClick={() => setDeletingReminder(item)}
-                    >
-                      Hapus
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            ))}
-          </div>
+            <Pagination
+              page={query.data.pagination.page}
+              totalPages={query.data.pagination.totalPages}
+              totalItems={query.data.pagination.totalItems}
+              itemLabel="reminder"
+              onPageChange={(nextPage) =>
+                updateParam("page", nextPage <= 1 ? "" : String(nextPage))
+              }
+            />
+          </>
         )}
       </div>
 
