@@ -1,3 +1,4 @@
+import math
 from typing import Literal, Protocol
 
 from google import genai
@@ -23,10 +24,13 @@ class GoogleGenAIClient:
         self._model = model
 
     def generate(self, system_instruction: str, user_prompt: str, timeout_s: float) -> str:
+        timeout_ms = max(1, int(timeout_s * 1000))
+        server_deadline_s = max(10, math.ceil(timeout_s))
         client = genai.Client(
             api_key=self._api_key,
             http_options=types.HttpOptions(
-                client_args={"timeout": max(0.1, timeout_s)},
+                timeout=timeout_ms,
+                headers={"X-Server-Timeout": str(server_deadline_s)},
                 retry_options=types.HttpRetryOptions(attempts=1),
             ),
         )

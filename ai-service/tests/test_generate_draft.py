@@ -1,4 +1,6 @@
 import json
+import socket
+import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -261,8 +263,8 @@ def test_google_genai_client_error_mapping(monkeypatch: pytest.MonkeyPatch) -> N
     client = GoogleGenAIClient(api_key="dummy", model="gemini-3.5-flash-lite")
     assert client.generate("sys", "usr", 6.0) == "Halo Bapak/Ibu Siti Aminah..."
     http_options = captured_kwargs["http_options"]
-    assert getattr(http_options, "timeout", None) is None
-    assert getattr(http_options, "client_args", None) == {"timeout": 6.0}
+    assert getattr(http_options, "timeout", None) == 6000
+    assert getattr(http_options, "headers", None) == {"X-Server-Timeout": "10"}
     retry_options = getattr(http_options, "retry_options", None)
     assert getattr(retry_options, "attempts", None) == 1
 
@@ -289,3 +291,53 @@ def test_google_genai_client_error_mapping(monkeypatch: pytest.MonkeyPatch) -> N
         client.generate("sys", "usr", 6.0)
     assert exc_to.value.reason == "timeout"
     assert exc_to.value.retryable is True
+
+
+def test_google_genai_client_enforces_timeout_and_sends_min_10s_server_deadline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    received_headers: dict[str, str] = {}
+    stop_event = threading.Event()
+    server_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server_sock.bind(("127.0.0.1", 0))
+    server_sock.listen(1)
+    port = server_sock.getsockname()[1]
+
+    def _serve() -> None:
+        conn, _ = server_sock.accept()
+        try:
+            buf = b""
+            while b"\r\n\r\n" not in buf:
+                chunk = conn.recv(4096)
+                if not chunk:
+                    break
+                buf += chunk
+            header_block = buf.split(b"\r\n\r\n", 1)[0].decode("latin-1")
+            for line in header_block.split("\r\n")[1:]:
+                if ":" in line:
+                    key, val = line.split(":", 1)
+                    received_headers[key.strip().lower()] = val.strip()
+            stop_event.wait(timeout=10.0)
+        finally:
+            conn.close()
+
+    thread = threading.Thread(target=_serve, daemon=True)
+    thread.start()
+
+    monkeypatch.setenv("GOOGLE_GEMINI_BASE_URL", f"http://127.0.0.1:{port}")
+    client = GoogleGenAIClient(api_key="dummy", model="gemini-3.5-flash-lite")
+
+    start = time.perf_counter()
+    try:
+        with pytest.raises(GeminiCallError) as exc_info:
+            client.generate("sys", "usr", timeout_s=0.5)
+        elapsed = time.perf_counter() - start
+    finally:
+        stop_event.set()
+        thread.join(timeout=2.0)
+        server_sock.close()
+
+    assert exc_info.value.reason == "timeout"
+    assert exc_info.value.retryable is True
+    assert elapsed < 2.0
+    assert received_headers.get("x-server-timeout") == "10"
