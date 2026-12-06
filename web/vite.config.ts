@@ -15,6 +15,8 @@ export default defineConfig({
     globals: true,
     setupFiles: ["src/test/setup.ts"],
     exclude: [...configDefaults.exclude, "e2e/**"],
+    // 15 parallel jsdom workers on Windows can stretch RTL userEvent tests past 5 s.
+    testTimeout: 15_000,
     env: { TZ: "UTC" },
   },
 });

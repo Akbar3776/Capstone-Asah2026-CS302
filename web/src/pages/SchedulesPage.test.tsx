@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -85,7 +85,7 @@ describe("SchedulesPage & ScheduleForm", () => {
   });
 
   it("blocks submit without time and shows 422 SCHEDULE_IN_PAST on date field", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const apiMock = vi
       .spyOn(apiModule, "apiFetch")
       .mockImplementation((path: string, init?: RequestInit) => {
@@ -114,14 +114,15 @@ describe("SchedulesPage & ScheduleForm", () => {
     const addButtons = await screen.findAllByRole("button", { name: /Tambah jadwal/i });
     await user.click(addButtons[0]!);
 
-    await user.type(screen.getByLabelText("Nama kelas"), "Yoga Pagi");
-    await user.type(screen.getByLabelText("Tanggal"), "2026-12-08");
+    await user.click(screen.getByLabelText("Nama kelas"));
+    await user.paste("Yoga Pagi");
+    fireEvent.change(screen.getByLabelText("Tanggal"), { target: { value: "2026-12-08" } });
     await user.click(screen.getByRole("button", { name: "Simpan" }));
 
     expect(await screen.findByText("Jam wajib diisi")).toBeInTheDocument();
     expect(apiMock).not.toHaveBeenCalledWith("/api/schedules", expect.anything());
 
-    await user.type(screen.getByLabelText("Jam (WIB)"), "07:00");
+    fireEvent.change(screen.getByLabelText("Jam (WIB)"), { target: { value: "07:00" } });
     await user.click(screen.getByRole("button", { name: "Simpan" }));
 
     expect(
@@ -251,7 +252,7 @@ describe("SchedulesPage & ScheduleForm", () => {
     await user.click(screen.getByRole("button", { name: "Berikutnya" }));
     expect(await screen.findByText("Pilates Halaman 2")).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText("Mulai tanggal"), "2026-06-01");
+    fireEvent.change(screen.getByLabelText("Mulai tanggal"), { target: { value: "2026-06-01" } });
     expect(await screen.findByText("Zumba Juni")).toBeInTheDocument();
     expect(screen.getByTestId("location-search").textContent).toContain("fromDate=2026-06-01");
     expect(screen.getByTestId("location-search").textContent).not.toContain("page=2");
