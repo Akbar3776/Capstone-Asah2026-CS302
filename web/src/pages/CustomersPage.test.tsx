@@ -1,0 +1,142 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AuthProvider } from "../auth/AuthProvider.tsx";
+import * as apiModule from "../lib/api.ts";
+import { CustomersPage } from "./CustomersPage.tsx";
+
+function LocationEcho() {
+  const location = useLocation();
+  return <div data-testid="location-search">{location.search}</div>;
+}
+
+function renderCustomersPage(initialEntry = "/customers") {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <AuthProvider>
+          <LocationEcho />
+          <Routes>
+            <Route path="/customers" element={<CustomersPage />} />
+            <Route path="/customers/:id" element={<div>Detail Customer Page</div>} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe("CustomersPage", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("renders list with PriorityBadge, stale text, disclaimer, and updates URL on filter", async () => {
+    const user = userEvent.setup();
+    const apiMock = vi.spyOn(apiModule, "apiFetch").mockImplementation((path: string) => {
+      if (path === "/api/auth/me") {
+        return Promise.resolve({
+          admin: { id: "a1", email: "admin@gym.local", name: "Admin" },
+        });
+      }
+      if (path.startsWith("/api/customers")) {
+        return Promise.resolve({
+          data: [
+            {
+              id: "c1",
+              name: "Siti Aminah",
+              phone: "6281234567890",
+              segment: "LANSIA",
+              remainingSessions: 4,
+              joinedAt: "2026-06-01",
+              lastVisitAt: "2026-11-25T00:00:00.000Z",
+              lastReminderStatus: "NO_RESPONSE",
+              priority: {
+                label: "HIGH",
+                probabilities: { LOW: 0.05, MEDIUM: 0.15, HIGH: 0.8 },
+                predictedAt: "2026-12-06T01:00:00.000Z",
+                isStale: true,
+              },
+            },
+          ],
+          pagination: { page: 1, pageSize: 20, totalItems: 25, totalPages: 2 },
+        });
+      }
+      return Promise.reject(new Error(`Unexpected path: ${path}`));
+    });
+
+    renderCustomersPage();
+
+    expect(
+      await screen.findByText(/Prioritas adalah rekomendasi model, bukan keputusan final/i),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Siti Aminah")).toBeInTheDocument();
+    expect(screen.getByText("Tinggi")).toBeInTheDocument();
+    expect(screen.getByText(/Perlu diperbarui/i)).toBeInTheDocument();
+
+    const prioritySelect = screen.getByLabelText("Filter prioritas");
+    await user.selectOptions(prioritySelect, "HIGH");
+
+    await waitFor(() => {
+      expect(screen.getByTestId("location-search").textContent).toContain("priority=HIGH");
+      expect(apiMock).toHaveBeenCalledWith(expect.stringContaining("priority=HIGH"));
+    });
+
+    const nextBtn = screen.getByRole("button", { name: /Berikutnya/i });
+    await user.click(nextBtn);
+    await waitFor(() => {
+      expect(screen.getByTestId("location-search").textContent).toContain("page=2");
+      expect(apiMock).toHaveBeenCalledWith(expect.stringContaining("page=2"));
+    });
+  });
+
+  it("renders empty state when no customers returned", async () => {
+    vi.spyOn(apiModule, "apiFetch").mockImplementation((path: string) => {
+      if (path === "/api/auth/me") {
+        return Promise.resolve({
+          admin: { id: "a1", email: "admin@gym.local", name: "Admin" },
+        });
+      }
+      return Promise.resolve({
+        data: [],
+        pagination: { page: 1, pageSize: 20, totalItems: 0, totalPages: 0 },
+      });
+    });
+
+    renderCustomersPage();
+
+    expect(await screen.findByText("Belum ada customer")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Tambah customer/i }).length).toBeGreaterThan(0);
+  });
+
+  it("renders error state with retry button when query fails", async () => {
+    const user = userEvent.setup();
+    let shouldFail = true;
+    vi.spyOn(apiModule, "apiFetch").mockImplementation((path: string) => {
+      if (path === "/api/auth/me") {
+        return Promise.resolve({
+          admin: { id: "a1", email: "admin@gym.local", name: "Admin" },
+        });
+      }
+      if (shouldFail) {
+        return Promise.reject(new apiModule.ApiError(500, "INTERNAL", "Server gagal"));
+      }
+      return Promise.resolve({
+        data: [],
+        pagination: { page: 1, pageSize: 20, totalItems: 0, totalPages: 0 },
+      });
+    });
+
+    renderCustomersPage();
+
+    expect(await screen.findByText("Server gagal")).toBeInTheDocument();
+    shouldFail = false;
+    await user.click(screen.getByRole("button", { name: /Coba lagi/i }));
+    expect(await screen.findByText("Belum ada customer")).toBeInTheDocument();
+  });
+});
