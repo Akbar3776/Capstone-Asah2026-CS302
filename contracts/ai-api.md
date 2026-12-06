@@ -1,6 +1,6 @@
 # Kontrak AI Service API (`ai-service/`)
 
-Semua payload JSON di `ai-service` menggunakan **`snake_case`**. Layanan berjalan dengan FastAPI + Uvicorn (port `7860` di Docker / Hugging Face Spaces). Fixture contoh tersedia di `contracts/fixtures/`.
+Semua payload JSON di `ai-service` menggunakan **`snake_case`**. Layanan berjalan dengan FastAPI + Uvicorn (port `7860` di Docker `127.0.0.1` pada mode demo lokal, `D-31`). Fixture contoh tersedia di `contracts/fixtures/`.
 
 ---
 
@@ -96,7 +96,7 @@ Urutan `predictions` wajib sama persis dengan urutan `customers` pada request, d
 
 ```json
 {
-  "model_version": "rf-v1.0.0",
+  "model_version": "random_forest-v1.0.0",
   "predictions": [
     {
       "customer_id": "10000000-0000-4000-8000-000000000001",
@@ -235,11 +235,12 @@ Menghasilkan draft pesan Bahasa Indonesia untuk reminder jadwal atau follow-up m
    - Memuat string tanggal terformat (mis. `"Selasa, 8 Desember 2026"`).
    - Memuat jam (`"07.00"` atau `"07:00"`).
    - Panjang teks antara **80–700 karakter**.
+   - Tidak mengandung frasa waktu relatif atau salam berbasis jam di luar nilai jadwal (`besok`, `lusa`, `kemarin`, `hari ini`, `nanti malam`, `pagi/siang/sore/malam ini`, `minggu ini/depan`, `bulan depan`, `selamat pagi/siang/sore/malam` — `relative_time`).
 3. **Timeout & anggaran waktu:**
    - Timeout per panggilan Gemini: `GEMINI_TIMEOUT_S = 6` detik.
    - Maksimal **1x retry** hanya untuk timeout / `429` / `5xx` (tidak retry untuk `401`/`403`).
    - Anggaran total endpoint `/generate-draft`: `DRAFT_TOTAL_BUDGET_S = 15` detik (harus lebih kecil dari `AI_DRAFT_TIMEOUT_MS = 25000` di backend agar admin tetap menerima template fallback, bukan `503`).
-   - Model dikonfigurasi melalui env `GEMINI_MODEL` (default `gemini-2.5-flash`).
+   - Model dikonfigurasi melalui env `GEMINI_MODEL` (default `gemini-3.5-flash-lite`).
 
 ### Contoh Respons `422 Unprocessable Entity` (jadwal tidak lengkap)
 

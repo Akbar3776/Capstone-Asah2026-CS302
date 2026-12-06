@@ -7,7 +7,7 @@ Semua payload JSON backend menggunakan **`camelCase`** dengan prefiks `/api`. At
 ## 1. Autentikasi, Cookie & Rate Limit
 
 - **Mekanisme sesi (Q-03):** JWT HS256 (`JWT_SECRET` ≥32 karakter, masa berlaku `8h`) disimpan di cookie bernama **`session`** dengan atribut `HttpOnly; SameSite=Lax; Path=/` (ditambah `Secure` saat `NODE_ENV=production`).
-- **Same-origin:** di produksi frontend dan `/api/*` berjalan same-origin melalui rewrite Vercel ke Render (tanpa CORS); di pengembangan lokal via proxy Vite `/api` → `http://localhost:3000`.
+- **Same-origin:** di mode demo/produksi lokal (`D-31`), `backend` menyajikan `web/dist` sekaligus melayani `/api/*` di `127.0.0.1:3000` di balik Cloudflare Tunnel (`https://gymnasyum.akbar3776.me`, tanpa CORS); di pengembangan lokal via proxy Vite `/api` → `http://localhost:3000`.
 - **Cakupan wajib login:** seluruh endpoint `/api/*` kecuali `GET /api/health` dan `POST /api/auth/login` wajib menyertakan cookie `session` yang valid; jika tidak ada / tidak valid / kedaluwarsa → `401 UNAUTHENTICATED`.
 - **Rate limit:**
   - `POST /api/auth/login`: maksimal **10 percobaan gagal** per 15 menit per kombinasi `email + IP` (`skipSuccessfulRequests: true`) → `429 RATE_LIMITED`.
@@ -376,7 +376,7 @@ Query parameter standar untuk daftar: `?page=1&pageSize=20` (`page >= 1`, `pageS
 - Tanpa `customerIds` (atau `force=false`): hanya memproses customer yang stale. Bila tidak ada yang stale → `200 {"updated": 0, "skipped": N, "modelVersion": null}` tanpa memanggil AI.
 - Menghitung 9 fitur via SQL pada `asOf`, memanggil `ai-service` `/predict` per chunk 100 customer, upsert `priority_predictions` (`predictedAt = asOf`).
 - Jika total customer yang diprediksi `<= 50`, backend mengirim `"explain": true` ke `/predict` dan menyimpan `topFactors` (2–3 butir `{feature, value, direction, text}`). Bila >50 customer, `explain` tidak dikirim dan `topFactors` diset `null`.
-- Response `200`: `{"updated": 12, "skipped": 0, "modelVersion": "rf-v1.0.0"}`.
+- Response `200`: `{"updated": 12, "skipped": 0, "modelVersion": "random_forest-v1.0.0"}`.
 - Bila `top_factors` tidak sesuai kontrak saat `explain=true` → `502 AI_BAD_RESPONSE` dan prediksi lama tidak diubah; bila AI gagal → `503 AI_SERVICE_UNAVAILABLE` dan prediksi lama tidak diubah.
 
 #### `GET /api/dashboard/summary` (Tambahan — Phase 7)
