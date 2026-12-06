@@ -187,6 +187,7 @@ describe("StatusTimeline & ReminderEditForm", () => {
         "/api/reminders/r1",
         expect.objectContaining({ method: "PATCH" }),
       );
+      expect(screen.getByText(/Perubahan reminder tersimpan\./i)).toBeInTheDocument();
       expect(
         screen.getByText(/Jadwal berubah — tinjau & simpan ulang draft/i),
       ).toBeInTheDocument();
