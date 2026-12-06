@@ -282,4 +282,63 @@ describe("RemindersPage", () => {
     const explicitCall = decodeURIComponent(reminderCalls().at(-1) ?? "");
     expect(explicitCall).toContain("from=2026-06-01T00:00:00.000+07:00");
   });
+
+  it("omits default from on Terkirim tab unless Dari tanggal is set, while keeping default from on other tabs", async () => {
+    const user = userEvent.setup();
+    const todayWib = toDateKeyWib(new Date());
+    const expectedDefaultFrom = `${todayWib}T00:00:00.000+07:00`;
+
+    const apiMock = vi.spyOn(apiModule, "apiFetch").mockImplementation((path: string) => {
+      if (path === "/api/auth/me") {
+        return Promise.resolve({
+          admin: { id: "a1", email: "admin@gym.local", name: "Admin" },
+        });
+      }
+      return Promise.resolve({
+        data: [],
+        pagination: { page: 1, pageSize: 20, totalItems: 0, totalPages: 0 },
+      });
+    });
+
+    const reminderCalls = () =>
+      apiMock.mock.calls
+        .map(([callPath]) => String(callPath))
+        .filter((callPath) => callPath.startsWith("/api/reminders"));
+
+    renderRemindersPage();
+
+    await waitFor(() => {
+      expect(reminderCalls().length).toBeGreaterThanOrEqual(1);
+    });
+    expect(decodeURIComponent(reminderCalls().at(-1) ?? "")).toContain(`from=${expectedDefaultFrom}`);
+
+    const countBeforeSent = reminderCalls().length;
+    await user.click(screen.getByRole("tab", { name: "Terkirim" }));
+    await waitFor(() => {
+      expect(reminderCalls().length).toBeGreaterThan(countBeforeSent);
+    });
+    const sentCall = decodeURIComponent(reminderCalls().at(-1) ?? "");
+    expect(sentCall).toContain("status=SENT");
+    expect(sentCall).not.toContain("from=");
+
+    const countBeforeExplicitOnSent = reminderCalls().length;
+    const fromInput = screen.getByLabelText("Dari tanggal");
+    await user.type(fromInput, "2026-06-01");
+    await waitFor(() => {
+      expect(reminderCalls().length).toBeGreaterThan(countBeforeExplicitOnSent);
+    });
+    const explicitSentCall = decodeURIComponent(reminderCalls().at(-1) ?? "");
+    expect(explicitSentCall).toContain("status=SENT");
+    expect(explicitSentCall).toContain("from=2026-06-01T00:00:00.000+07:00");
+
+    await user.clear(fromInput);
+    const countBeforeScheduled = reminderCalls().length;
+    await user.click(screen.getByRole("tab", { name: "Terjadwal" }));
+    await waitFor(() => {
+      expect(reminderCalls().length).toBeGreaterThan(countBeforeScheduled);
+    });
+    const scheduledCall = decodeURIComponent(reminderCalls().at(-1) ?? "");
+    expect(scheduledCall).toContain("status=SCHEDULED");
+    expect(scheduledCall).toContain(`from=${expectedDefaultFrom}`);
+  });
 });

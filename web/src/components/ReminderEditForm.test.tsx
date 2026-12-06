@@ -178,7 +178,11 @@ describe("StatusTimeline & ReminderEditForm", () => {
     );
 
     const scheduleSelect = await screen.findByLabelText("Ubah jadwal reminder");
-    await screen.findByRole("option", { name: /Yoga Sore/i });
+    await screen.findByRole("option", { name: "Yoga Sore — Rabu, 9 Desember 2026, 16.00 WIB" });
+    expect(
+      screen.getByRole("option", { name: "Senam Pagi — Selasa, 8 Desember 2026, 07.00 WIB" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /2026-12-08 07:00 WIB/ })).not.toBeInTheDocument();
     await user.selectOptions(scheduleSelect, "s2");
     await user.click(screen.getByRole("button", { name: /Simpan perubahan reminder/i }));
 
