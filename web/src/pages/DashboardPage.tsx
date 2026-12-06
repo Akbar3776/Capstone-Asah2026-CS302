@@ -3,7 +3,6 @@ import { useState } from "react";
 import { getDashboardSummary } from "../api/dashboard.ts";
 import { AppShell } from "../components/AppShell.tsx";
 import { ErrorState, Skeleton } from "../components/ui.tsx";
-import { formatTanggal } from "../lib/format.ts";
 
 const STATUS_CARDS = [
   { key: "SCHEDULED", label: "Terjadwal", tone: "border-slate-300 bg-slate-50 text-slate-900" },
@@ -19,8 +18,41 @@ const PRIORITY_ROWS = [
   { key: "NONE", label: "Belum ada", barClass: "bg-slate-400", textClass: "text-muted" },
 ] as const;
 
+const weekDateFormatter = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Jakarta",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+function getDateParts(date: Date): { day: string; month: string; year: string } {
+  const map: Record<string, string> = {};
+  for (const part of weekDateFormatter.formatToParts(date)) {
+    map[part.type] = part.value;
+  }
+  return {
+    day: map.day ?? "",
+    month: map.month ?? "",
+    year: map.year ?? "",
+  };
+}
+
 function formatWeekRangeLabel(weekStartYmd: string): string {
-  return formatTanggal(`${weekStartYmd}T00:00:00.000+07:00`);
+  const start = new Date(`${weekStartYmd}T00:00:00.000+07:00`);
+  if (Number.isNaN(start.getTime())) {
+    return weekStartYmd;
+  }
+  const end = new Date(start.getTime() + 6 * 24 * 60 * 60 * 1000);
+  const startParts = getDateParts(start);
+  const endParts = getDateParts(end);
+
+  if (startParts.month === endParts.month && startParts.year === endParts.year) {
+    return `Pekan ${startParts.day}–${endParts.day} ${endParts.month} ${endParts.year}`;
+  }
+  if (startParts.year === endParts.year) {
+    return `Pekan ${startParts.day} ${startParts.month}–${endParts.day} ${endParts.month} ${endParts.year}`;
+  }
+  return `Pekan ${startParts.day} ${startParts.month} ${startParts.year}–${endParts.day} ${endParts.month} ${endParts.year}`;
 }
 
 export function DashboardPage() {
@@ -41,30 +73,11 @@ export function DashboardPage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold text-text">Dashboard Ringkasan</h1>
-            <p className="mt-1 text-sm text-muted">
-              Ringkasan status reminder, distribusi prioritas follow-up, dan tingkat respons mingguan.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <label htmlFor="dashboard-weeks" className="text-xs font-medium text-muted">
-              Rentang waktu
-            </label>
-            <select
-              id="dashboard-weeks"
-              value={weeks}
-              onChange={(e) => setWeeks(Number(e.target.value))}
-              className="rounded-lg border border-border bg-white px-3 py-2 text-sm text-text"
-            >
-              <option value={4}>4 minggu</option>
-              <option value={8}>8 minggu</option>
-              <option value={12}>12 minggu</option>
-              <option value={26}>26 minggu</option>
-            </select>
-          </div>
+        <div>
+          <h1 className="text-2xl font-bold text-text">Dashboard Ringkasan</h1>
+          <p className="mt-1 text-sm text-muted">
+            Ringkasan status reminder, distribusi prioritas follow-up, dan tingkat respons mingguan.
+          </p>
         </div>
 
         {query.isLoading ? (
@@ -88,7 +101,10 @@ export function DashboardPage() {
         ) : (
           <div className="space-y-6">
             <section className="rounded-xl border border-border bg-white p-5">
-              <h2 className="text-lg font-bold text-text">Ringkasan Status Reminder</h2>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-lg font-bold text-text">Ringkasan Status Reminder</h2>
+                <span className="text-xs text-muted">Semua waktu</span>
+              </div>
               <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {STATUS_CARDS.map((card) => (
                   <div
@@ -134,10 +150,31 @@ export function DashboardPage() {
             </section>
 
             <section className="rounded-xl border border-border bg-white p-5">
-              <h2 className="text-lg font-bold text-text">Tingkat Respons per Minggu</h2>
-              <p className="mt-1 text-xs text-muted">
-                Dihitung mulai Senin WIB dari reminder yang selesai (Direspons vs Tidak Merespons).
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-bold text-text">Tingkat Respons per Minggu</h2>
+                  <p className="mt-1 text-xs text-muted">
+                    Dihitung mulai Senin WIB dari reminder yang selesai (Direspons vs Tidak Merespons).
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <label htmlFor="dashboard-weeks" className="text-xs font-medium text-muted">
+                    Rentang waktu
+                  </label>
+                  <select
+                    id="dashboard-weeks"
+                    value={weeks}
+                    onChange={(e) => setWeeks(Number(e.target.value))}
+                    className="rounded-lg border border-border bg-white px-3 py-2 text-sm text-text"
+                  >
+                    <option value={4}>4 minggu</option>
+                    <option value={8}>8 minggu</option>
+                    <option value={12}>12 minggu</option>
+                    <option value={26}>26 minggu</option>
+                  </select>
+                </div>
+              </div>
               <div className="mt-4 divide-y divide-border">
                 {query.data.weeklyResponseRate.map((item) => {
                   const total = item.responded + item.noResponse;
@@ -146,7 +183,7 @@ export function DashboardPage() {
                     <div key={item.weekStart} className="space-y-1.5 py-3">
                       <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
                         <span className="font-medium text-text">
-                          Minggu {formatWeekRangeLabel(item.weekStart)}
+                          {formatWeekRangeLabel(item.weekStart)}
                         </span>
                         <div className="flex items-center gap-3">
                           <span className="text-xs text-muted">
