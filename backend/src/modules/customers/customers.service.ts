@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient, type Segment } from "../../../generated/prisma/client.js";
 import type { PaginatedResult } from "../../lib/pagination.js";
 import { paginatedResponse } from "../../lib/pagination.js";
+import { toWibParts } from "../../lib/time.js";
 import { HttpError } from "../../lib/validate.js";
 
 export type PriorityFilter = "HIGH" | "MEDIUM" | "LOW" | "NONE";
@@ -296,20 +297,324 @@ export async function createCustomer(
   }
 }
 
+export interface CustomerDetailDto {
+  customer: CustomerRecordDto;
+  priority: (PrioritySummaryDto & {
+    features: Record<string, unknown> | null;
+    topFactors: unknown;
+  }) | null;
+  upcomingSchedules: Array<{
+    bookingId: string;
+    attendance: string;
+    schedule: {
+      id: string;
+      className: string;
+      sessionType: string;
+      date: string;
+      time: string;
+      startsAt: string;
+      durationMinutes: number;
+      coachName: string | null;
+      location: string | null;
+      capacity: number | null;
+    };
+  }>;
+  bookings: Array<{
+    bookingId: string;
+    attendance: string;
+    scheduleId: string;
+    className: string;
+    sessionType: string;
+    date: string;
+    time: string;
+    startsAt: string;
+  }>;
+  reminders: Array<{
+    id: string;
+    type: string;
+    status: string;
+    sentAt: string | null;
+    closedAt: string | null;
+    hasDraft: boolean;
+    draftIsStale: boolean;
+    schedule: {
+      id: string;
+      className: string;
+      date: string;
+      time: string;
+    };
+    events: Array<{
+      id: string;
+      fromStatus: string | null;
+      toStatus: string;
+      changedAt: string;
+      changedByAdmin: { id: string; name: string } | null;
+    }>;
+  }>;
+}
+
 export async function getCustomerById(
   prisma: PrismaClient,
   customerId: string,
-): Promise<{ customer: CustomerRecordDto; priority: PrioritySummaryDto | null }> {
-  const found = await prisma.customer.findUnique({
-    where: { id: customerId },
-    include: { priorityPrediction: true },
-  });
-  if (!found) {
+): Promise<CustomerDetailDto> {
+  const customerRows = await prisma.$queryRaw<
+    Array<{
+      id: string;
+      name: string;
+      phone: string;
+      segment: Segment;
+      remaining_sessions: number;
+      joined_at: Date;
+      history_changed_at: Date;
+      pp_label: string | null;
+      prob_low: number | null;
+      prob_medium: number | null;
+      prob_high: number | null;
+      features: unknown;
+      top_factors: unknown;
+      predicted_at: Date | null;
+    }>
+  >(Prisma.sql`
+    SELECT
+      c.id,
+      c.name,
+      c.phone,
+      c.segment::text AS segment,
+      c.remaining_sessions,
+      c.joined_at,
+      c.history_changed_at,
+      pp.label::text AS pp_label,
+      pp.prob_low,
+      pp.prob_medium,
+      pp.prob_high,
+      pp.features,
+      pp.top_factors,
+      pp.predicted_at
+    FROM customers c
+    LEFT JOIN priority_predictions pp ON pp.customer_id = c.id
+    WHERE c.id = ${customerId}::uuid
+  `);
+
+  const row = customerRows[0];
+  if (!row) {
     throw new HttpError(404, "NOT_FOUND", "Customer tidak ditemukan.");
   }
+
+  const now = new Date();
+  const [bookingRows, reminderRows] = await Promise.all([
+    prisma.$queryRaw<
+      Array<{
+        booking_id: string;
+        attendance: string;
+        schedule_id: string;
+        class_name: string;
+        session_type: string;
+        starts_at: Date;
+        duration_minutes: number;
+        coach_name: string | null;
+        location: string | null;
+        capacity: number | null;
+      }>
+    >(Prisma.sql`
+      SELECT
+        b.id AS booking_id,
+        b.attendance::text AS attendance,
+        s.id AS schedule_id,
+        s.class_name,
+        s.session_type::text AS session_type,
+        s.starts_at,
+        s.duration_minutes,
+        s.coach_name,
+        s.location,
+        s.capacity
+      FROM bookings b
+      JOIN schedules s ON s.id = b.schedule_id
+      WHERE b.customer_id = ${customerId}::uuid
+      ORDER BY s.starts_at DESC
+      LIMIT 50
+    `),
+    prisma.$queryRaw<
+      Array<{
+        id: string;
+        type: string;
+        status: string;
+        sent_at: Date | null;
+        closed_at: Date | null;
+        schedule_id: string;
+        class_name: string;
+        starts_at: Date;
+        draft_content: string | null;
+        draft_is_stale: boolean | null;
+      }>
+    >(Prisma.sql`
+      SELECT
+        r.id,
+        r.type::text AS type,
+        r.status::text AS status,
+        r.sent_at,
+        r.closed_at,
+        s.id AS schedule_id,
+        s.class_name,
+        s.starts_at,
+        d.content AS draft_content,
+        d.is_stale AS draft_is_stale
+      FROM reminders r
+      JOIN schedules s ON s.id = r.schedule_id
+      LEFT JOIN drafts d ON d.reminder_id = r.id
+      WHERE r.customer_id = ${customerId}::uuid
+      ORDER BY r.created_at DESC
+      LIMIT 50
+    `),
+  ]);
+
+  const eventsByReminder = new Map<
+    string,
+    Array<{
+      id: string;
+      fromStatus: string | null;
+      toStatus: string;
+      changedAt: string;
+      changedByAdmin: { id: string; name: string } | null;
+    }>
+  >();
+
+  if (reminderRows.length > 0) {
+    const reminderIds = reminderRows.map((r) => r.id);
+    const eventRows = await prisma.$queryRaw<
+      Array<{
+        id: string;
+        reminder_id: string;
+        from_status: string | null;
+        to_status: string;
+        changed_at: Date;
+        admin_id: string | null;
+        admin_name: string | null;
+      }>
+    >(Prisma.sql`
+      SELECT
+        e.id,
+        e.reminder_id,
+        e.from_status::text AS from_status,
+        e.to_status::text AS to_status,
+        e.changed_at,
+        a.id AS admin_id,
+        a.name AS admin_name
+      FROM reminder_status_events e
+      LEFT JOIN admins a ON a.id = e.changed_by_admin_id
+      WHERE e.reminder_id = ANY(${reminderIds}::uuid[])
+      ORDER BY e.changed_at ASC
+    `);
+
+    for (const ev of eventRows) {
+      const list = eventsByReminder.get(ev.reminder_id) ?? [];
+      list.push({
+        id: ev.id,
+        fromStatus: ev.from_status,
+        toStatus: ev.to_status,
+        changedAt: ev.changed_at.toISOString(),
+        changedByAdmin:
+          ev.admin_id && ev.admin_name ? { id: ev.admin_id, name: ev.admin_name } : null,
+      });
+      eventsByReminder.set(ev.reminder_id, list);
+    }
+  }
+
+  const priorityBase =
+    row.pp_label && row.predicted_at
+      ? toPrioritySummary(
+          {
+            label: row.pp_label,
+            probLow: Number(row.prob_low ?? 0),
+            probMedium: Number(row.prob_medium ?? 0),
+            probHigh: Number(row.prob_high ?? 0),
+            predictedAt: row.predicted_at,
+          },
+          row.history_changed_at,
+          now,
+        )
+      : null;
+
+  const priority = priorityBase
+    ? {
+        ...priorityBase,
+        features:
+          row.features && typeof row.features === "object" && !Array.isArray(row.features)
+            ? (row.features as Record<string, unknown>)
+            : null,
+        topFactors: row.top_factors ?? null,
+      }
+    : null;
+
+  const upcomingSchedules = bookingRows
+    .filter((b) => b.starts_at.getTime() > now.getTime())
+    .sort((a, b) => a.starts_at.getTime() - b.starts_at.getTime())
+    .map((b) => {
+      const wib = toWibParts(b.starts_at);
+      return {
+        bookingId: b.booking_id,
+        attendance: b.attendance,
+        schedule: {
+          id: b.schedule_id,
+          className: b.class_name,
+          sessionType: b.session_type,
+          date: wib.date,
+          time: wib.time,
+          startsAt: b.starts_at.toISOString(),
+          durationMinutes: b.duration_minutes,
+          coachName: b.coach_name,
+          location: b.location,
+          capacity: b.capacity,
+        },
+      };
+    });
+
+  const bookings = bookingRows.map((b) => {
+    const wib = toWibParts(b.starts_at);
+    return {
+      bookingId: b.booking_id,
+      attendance: b.attendance,
+      scheduleId: b.schedule_id,
+      className: b.class_name,
+      sessionType: b.session_type,
+      date: wib.date,
+      time: wib.time,
+      startsAt: b.starts_at.toISOString(),
+    };
+  });
+
+  const reminders = reminderRows.map((r) => {
+    const wib = toWibParts(r.starts_at);
+    return {
+      id: r.id,
+      type: r.type,
+      status: r.status,
+      sentAt: r.sent_at ? r.sent_at.toISOString() : null,
+      closedAt: r.closed_at ? r.closed_at.toISOString() : null,
+      hasDraft: Boolean(r.draft_content && r.draft_content.trim().length > 0),
+      draftIsStale: r.draft_is_stale ?? false,
+      schedule: {
+        id: r.schedule_id,
+        className: r.class_name,
+        date: wib.date,
+        time: wib.time,
+      },
+      events: eventsByReminder.get(r.id) ?? [],
+    };
+  });
+
   return {
-    customer: toCustomerRecordDto(found),
-    priority: toPrioritySummary(found.priorityPrediction, found.historyChangedAt),
+    customer: {
+      id: row.id,
+      name: row.name,
+      phone: row.phone,
+      segment: row.segment,
+      remainingSessions: row.remaining_sessions,
+      joinedAt: row.joined_at.toISOString().slice(0, 10),
+    },
+    priority,
+    upcomingSchedules,
+    bookings,
+    reminders,
   };
 }
 
