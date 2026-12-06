@@ -44,6 +44,9 @@ describe("CustomersPage", () => {
           admin: { id: "a1", email: "admin@gym.local", name: "Admin" },
         });
       }
+      if (path === "/api/priorities/refresh") {
+        return Promise.resolve({ updated: 0, skipped: 1, modelVersion: null });
+      }
       if (path.startsWith("/api/customers")) {
         return Promise.resolve({
           data: [
@@ -123,6 +126,9 @@ describe("CustomersPage", () => {
           admin: { id: "a1", email: "admin@gym.local", name: "Admin" },
         });
       }
+      if (path === "/api/priorities/refresh") {
+        return Promise.resolve({ updated: 0, skipped: 0, modelVersion: null });
+      }
       if (shouldFail) {
         return Promise.reject(new apiModule.ApiError(500, "INTERNAL", "Server gagal"));
       }
@@ -167,5 +173,69 @@ describe("CustomersPage", () => {
       expect(search).toContain("q=Budi");
       expect(search).toContain("needsFollowUp=true");
     });
+  });
+
+  it("refreshes priorities once on mount, shows 503 banner while keeping list, and shows count on manual click", async () => {
+    const user = userEvent.setup();
+    let refreshCount = 0;
+    let returnUnavailable = true;
+
+    vi.spyOn(apiModule, "apiFetch").mockImplementation((path: string) => {
+      if (path === "/api/auth/me") {
+        return Promise.resolve({
+          admin: { id: "a1", email: "admin@gym.local", name: "Admin" },
+        });
+      }
+      if (path === "/api/priorities/refresh") {
+        refreshCount += 1;
+        if (returnUnavailable) {
+          return Promise.reject(
+            new apiModule.ApiError(503, "AI_SERVICE_UNAVAILABLE", "Layanan AI tidak tersedia."),
+          );
+        }
+        return Promise.resolve({ updated: 4, skipped: 0, modelVersion: "rf-v1" });
+      }
+      return Promise.resolve({
+        data: [
+          {
+            id: "c1",
+            name: "Siti Aminah",
+            phone: "6281234567890",
+            segment: "LANSIA",
+            remainingSessions: 4,
+            joinedAt: "2026-06-01",
+            lastVisitAt: null,
+            lastReminderStatus: null,
+            priority: {
+              label: "HIGH",
+              probabilities: { LOW: 0.05, MEDIUM: 0.15, HIGH: 0.8 },
+              predictedAt: "2026-12-06T01:00:00.000Z",
+              isStale: true,
+            },
+          },
+        ],
+        pagination: { page: 1, pageSize: 20, totalItems: 1, totalPages: 1 },
+      });
+    });
+
+    renderCustomersPage();
+
+    expect(await screen.findByText("Siti Aminah")).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "Prioritas belum diperbarui karena layanan AI tidak tersedia. Label terakhir ditampilkan.",
+      ),
+    ).toBeInTheDocument();
+    expect(refreshCount).toBe(1);
+
+    // Filter re-render should not retrigger mount refresh
+    await user.selectOptions(screen.getByLabelText("Filter segmen"), "LANSIA");
+    expect(refreshCount).toBe(1);
+
+    returnUnavailable = false;
+    await user.click(screen.getByRole("button", { name: /Muat ulang prioritas/i }));
+
+    expect(await screen.findByText("Prioritas diperbarui (4 customer)")).toBeInTheDocument();
+    expect(refreshCount).toBe(2);
   });
 });

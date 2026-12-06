@@ -142,6 +142,9 @@ describe("ScheduleDetailPage & AddParticipant", () => {
           pagination: { page: 1, pageSize: 20, totalItems: 1, totalPages: 1 },
         });
       }
+      if (path === "/api/priorities/refresh") {
+        return Promise.resolve({ updated: 0, skipped: 0, modelVersion: null });
+      }
       if (path === "/api/schedules/s1/participants" && init?.method === "POST") {
         return Promise.reject(
           new apiModule.ApiError(409, "ALREADY_PARTICIPANT", "Customer sudah terdaftar di jadwal ini."),
@@ -161,5 +164,74 @@ describe("ScheduleDetailPage & AddParticipant", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent("Customer sudah terdaftar di jadwal ini.");
     });
+  });
+
+  it("refreshes priorities once on mount, shows 503 banner while keeping participants, and displays updated count on manual click", async () => {
+    const user = userEvent.setup();
+    let refreshCount = 0;
+    let shouldFail503 = true;
+
+    vi.spyOn(apiModule, "apiFetch").mockImplementation((path: string) => {
+      if (path === "/api/auth/me") {
+        return Promise.resolve({
+          admin: { id: "a1", email: "admin@gym.local", name: "Admin" },
+        });
+      }
+      if (path === "/api/priorities/refresh") {
+        refreshCount += 1;
+        if (shouldFail503) {
+          return Promise.reject(
+            new apiModule.ApiError(503, "AI_SERVICE_UNAVAILABLE", "Layanan AI tidak tersedia."),
+          );
+        }
+        return Promise.resolve({ updated: 2, skipped: 0, modelVersion: "rf-v1" });
+      }
+      if (path === "/api/schedules/s1") {
+        return Promise.resolve({
+          schedule: {
+            id: "s1",
+            className: "Senam Pagi",
+            sessionType: "GROUP_CLASS",
+            date: "2099-12-08",
+            time: "07:00",
+            startsAt: "2099-12-08T00:00:00.000Z",
+            durationMinutes: 60,
+            coachName: null,
+            location: null,
+            capacity: 15,
+          },
+          participants: [
+            {
+              bookingId: "b1",
+              attendance: "BOOKED",
+              customer: { id: "c1", name: "Siti Aminah", phone: "628111", segment: "LANSIA" },
+              priority: {
+                label: "HIGH",
+                probabilities: { LOW: 0.05, MEDIUM: 0.15, HIGH: 0.8 },
+                predictedAt: "2026-12-06T00:00:00.000Z",
+                isStale: true,
+              },
+              reminders: [],
+            },
+          ],
+        });
+      }
+      return Promise.resolve({ data: [], pagination: { page: 1, pageSize: 20, totalItems: 0, totalPages: 0 } });
+    });
+
+    renderScheduleDetail();
+
+    expect(await screen.findByText("Siti Aminah")).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "Prioritas belum diperbarui karena layanan AI tidak tersedia. Label terakhir ditampilkan.",
+      ),
+    ).toBeInTheDocument();
+    expect(refreshCount).toBe(1);
+
+    shouldFail503 = false;
+    await user.click(screen.getByRole("button", { name: /Muat ulang prioritas/i }));
+    expect(await screen.findByText("Prioritas diperbarui (2 customer)")).toBeInTheDocument();
+    expect(refreshCount).toBe(2);
   });
 });

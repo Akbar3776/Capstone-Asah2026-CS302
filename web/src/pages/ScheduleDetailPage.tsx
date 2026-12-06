@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { SEGMENT_LABELS } from "../api/customers.ts";
+import { usePriorityRefresh } from "../api/priorities.ts";
 import {
   SESSION_TYPE_LABELS,
   getScheduleDetail,
@@ -51,6 +52,7 @@ export function ScheduleDetailPage() {
   const queryClient = useQueryClient();
   const [removingParticipant, setRemovingParticipant] = useState<ScheduleParticipant | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const priorityRefresh = usePriorityRefresh([["schedule", id]]);
 
   const query = useQuery({
     queryKey: ["schedule", id],
@@ -159,7 +161,28 @@ export function ScheduleDetailPage() {
         ) : null}
 
         <section className="space-y-3">
-          <h2 className="text-lg font-bold text-text">Daftar Peserta</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-bold text-text">Daftar Peserta</h2>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={priorityRefresh.isRefreshing}
+              onClick={() => priorityRefresh.triggerRefresh()}
+            >
+              {priorityRefresh.isRefreshing ? "Memuat ulang…" : "Muat ulang prioritas"}
+            </Button>
+          </div>
+          <div aria-live="polite" className="text-xs text-muted">
+            {priorityRefresh.statusMessage}
+          </div>
+          {priorityRefresh.unavailableMessage ? (
+            <div
+              role="status"
+              className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-text"
+            >
+              {priorityRefresh.unavailableMessage}
+            </div>
+          ) : null}
           {sortedParticipants.length === 0 ? (
             <EmptyState
               title="Belum ada peserta"
