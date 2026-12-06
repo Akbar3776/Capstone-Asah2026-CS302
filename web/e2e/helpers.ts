@@ -18,13 +18,21 @@ export async function loginAsAdmin(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "Jadwal Mendatang" })).toBeVisible();
 }
 
+export async function loginViaApi(page: Page): Promise<void> {
+  const res = await page.request.post("/api/auth/login", {
+    data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
+  });
+  expect(res.status()).toBe(200);
+}
+
 export async function listAllE2eSchedules(page: Page): Promise<Array<{ id: string; className: string }>> {
   const matches: Array<{ id: string; className: string }> = [];
+  const sinceIso = new Date(Date.now() - 86_400_000).toISOString();
   let currentPage = 1;
   let totalPages = 1;
   while (currentPage <= totalPages) {
     const res = await page.request.get(
-      `/api/schedules?from=1970-01-01T00:00:00.000Z&page=${currentPage}&pageSize=100`,
+      `/api/schedules?from=${encodeURIComponent(sinceIso)}&page=${currentPage}&pageSize=100`,
     );
     if (!res.ok()) {
       break;
