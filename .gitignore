@@ -12,6 +12,8 @@ __pycache__/
 !.env.example
 playwright-report/
 test-results/
+web/playwright-report/
+web/test-results/
 data/processed/
 data/cleaned/
 backend/generated/
