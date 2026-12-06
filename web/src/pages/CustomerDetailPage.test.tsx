@@ -120,4 +120,73 @@ describe("CustomerDetailPage", () => {
 
     expect(await screen.findByText("Customer tidak ditemukan")).toBeInTheDocument();
   });
+
+  it("renders 2-3 Indonesian topFactors texts and X-6 disclaimer", async () => {
+    vi.spyOn(apiModule, "apiFetch").mockImplementation((path: string) => {
+      if (path === "/api/auth/me") {
+        return Promise.resolve({
+          admin: { id: "a1", email: "admin@gym.local", name: "Admin" },
+        });
+      }
+      if (path === "/api/customers/c2") {
+        return Promise.resolve({
+          customer: {
+            id: "c2",
+            name: "Budi Santoso",
+            phone: "628222222222",
+            segment: "UMUM",
+            remainingSessions: 2,
+            joinedAt: "2026-06-01",
+          },
+          priority: {
+            label: "HIGH",
+            probabilities: { LOW: 0.05, MEDIUM: 0.15, HIGH: 0.8 },
+            predictedAt: "2026-12-06T01:00:00.000Z",
+            isStale: false,
+            features: {
+              days_since_last_visit: 24,
+              visits_30d: 0,
+              visits_90d: 2,
+              response_rate_90d: 0.5,
+              consecutive_no_response: 1,
+            },
+            topFactors: [
+              {
+                feature: "days_since_last_visit",
+                value: 24,
+                direction: "up",
+                text: "Sudah 24 hari tidak datang",
+              },
+              {
+                feature: "visits_30d",
+                value: 0,
+                direction: "up",
+                text: "0 kunjungan dalam 30 hari terakhir",
+              },
+              {
+                feature: "visits_90d",
+                value: 2,
+                direction: "down",
+                text: "2 kunjungan dalam 90 hari terakhir",
+              },
+            ],
+          },
+          upcomingSchedules: [],
+          bookings: [],
+          reminders: [],
+        });
+      }
+      return Promise.reject(new Error(`Unexpected ${path}`));
+    });
+
+    renderCustomerDetail("c2");
+
+    expect(await screen.findByText("Budi Santoso")).toBeInTheDocument();
+    expect(screen.getByText("Ini rekomendasi, bukan keputusan otomatis.")).toBeInTheDocument();
+    const list = screen.getByRole("list", { name: "Faktor alasan prioritas" });
+    expect(list).toBeInTheDocument();
+    expect(screen.getByText("Sudah 24 hari tidak datang")).toBeInTheDocument();
+    expect(screen.getByText("0 kunjungan dalam 30 hari terakhir")).toBeInTheDocument();
+    expect(screen.getByText("2 kunjungan dalam 90 hari terakhir")).toBeInTheDocument();
+  });
 });

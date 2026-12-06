@@ -115,8 +115,9 @@ export function deleteCustomer(id: string): Promise<void> {
 
 export interface PriorityFactor {
   feature: string;
-  direction?: string;
-  impact?: number;
+  value: number;
+  direction: "up" | "down";
+  text: string;
 }
 
 export interface CustomerDetailResponse {
