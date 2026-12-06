@@ -7,6 +7,7 @@ import type { PaginatedResult } from "../../lib/pagination.js";
 import { paginatedResponse } from "../../lib/pagination.js";
 import { isPast, toWibParts } from "../../lib/time.js";
 import { HttpError } from "../../lib/validate.js";
+import { assertTransition } from "./status-machine.js";
 
 export interface ListRemindersInput {
   status?: ReminderStatus;
@@ -288,4 +289,90 @@ export async function deleteReminder(prisma: PrismaClient, reminderId: string): 
     );
   }
   await prisma.reminder.delete({ where: { id: reminderId } });
+}
+
+export async function transitionReminderStatus(
+  prisma: PrismaClient,
+  reminderId: string,
+  to: ReminderStatus,
+  adminId: string,
+) {
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.reminder.findUnique({
+      where: { id: reminderId },
+      include: { draft: true },
+    });
+    if (!existing) {
+      throw new HttpError(404, "NOT_FOUND", "Reminder tidak ditemukan.");
+    }
+
+    assertTransition(existing.status, to);
+
+    if (to === "SENT") {
+      const hasValidDraft =
+        existing.draft !== null &&
+        existing.draft.content.trim().length > 0 &&
+        !existing.draft.isStale;
+      if (!hasValidDraft) {
+        throw new HttpError(
+          422,
+          "DRAFT_REQUIRED",
+          "Simpan draft terlebih dahulu sebelum menandai terkirim.",
+        );
+      }
+    }
+
+    const now = new Date();
+    const updated = await tx.reminder.updateMany({
+      where: { id: reminderId, status: existing.status },
+      data: {
+        status: to,
+        ...(to === "SENT" ? { sentAt: now } : {}),
+        ...(to === "RESPONDED" || to === "NO_RESPONSE" ? { closedAt: now } : {}),
+      },
+    });
+
+    if (updated.count === 0) {
+      throw new HttpError(
+        409,
+        "STATUS_CONFLICT",
+        "Status reminder berubah saat diproses. Muat ulang dan coba lagi.",
+      );
+    }
+
+    await tx.reminderStatusEvent.create({
+      data: {
+        reminderId,
+        fromStatus: existing.status,
+        toStatus: to,
+        changedAt: now,
+        changedByAdminId: adminId,
+      },
+    });
+
+    await tx.customer.update({
+      where: { id: existing.customerId },
+      data: { historyChangedAt: now },
+    });
+
+    const [reminder, events] = await Promise.all([
+      tx.reminder.findUniqueOrThrow({ where: { id: reminderId } }),
+      tx.reminderStatusEvent.findMany({
+        where: { reminderId },
+        orderBy: { changedAt: "asc" },
+        include: { changedByAdmin: { select: { id: true, name: true } } },
+      }),
+    ]);
+
+    return {
+      reminder: toReminderDto(reminder),
+      events: events.map((event) => ({
+        id: event.id,
+        fromStatus: event.fromStatus,
+        toStatus: event.toStatus,
+        changedAt: event.changedAt.toISOString(),
+        changedByAdmin: event.changedByAdmin,
+      })),
+    };
+  });
 }
