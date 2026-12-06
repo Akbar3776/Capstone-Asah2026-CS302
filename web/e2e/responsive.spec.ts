@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { loginAsAdmin } from "./helpers.ts";
+import { loginViaApi } from "./helpers.ts";
 
 const SCREENS_DIR = path.resolve(import.meta.dirname, "../test-results/screens");
 
@@ -21,7 +21,7 @@ test.describe("responsivitas semua route Phase 4", () => {
 
     const context = await browser.newContext();
     const page = await context.newPage();
-    await loginAsAdmin(page);
+    await loginViaApi(page);
 
     const [upcomingSchedRes, custRes, schedRemRes] = await Promise.all([
       page.request.get("/api/schedules?pageSize=20"),
@@ -73,9 +73,11 @@ test.describe("responsivitas semua route Phase 4", () => {
   }) => {
     const unauthContext = await browser.newContext();
     const unauthPage = await unauthContext.newPage();
+    await unauthPage.goto("/login");
+    await expect(unauthPage.getByLabel("Email")).toBeVisible();
+    await expect(unauthPage.getByRole("button", { name: "Masuk" })).toBeVisible();
     for (const vp of VIEWPORTS) {
       await unauthPage.setViewportSize({ width: vp.width, height: vp.height });
-      await unauthPage.goto("/login");
       await expect(unauthPage.getByLabel("Email")).toBeVisible();
       await expect(unauthPage.getByRole("button", { name: "Masuk" })).toBeVisible();
       const fits = await unauthPage.evaluate(
@@ -91,7 +93,7 @@ test.describe("responsivitas semua route Phase 4", () => {
 
     const authContext = await browser.newContext();
     const page = await authContext.newPage();
-    await loginAsAdmin(page);
+    await loginViaApi(page);
 
     const protectedRoutes = [
       {
@@ -156,11 +158,12 @@ test.describe("responsivitas semua route Phase 4", () => {
     ] as const;
 
     for (const route of protectedRoutes) {
+      await page.goto(route.url);
+      await expect(page.getByRole("heading", { name: route.readyHeading })).toBeVisible();
+      await expect(page.locator(".animate-pulse")).toHaveCount(0);
+      await route.verifyLoaded();
       for (const vp of VIEWPORTS) {
         await page.setViewportSize({ width: vp.width, height: vp.height });
-        await page.goto(route.url);
-        await expect(page.getByRole("heading", { name: route.readyHeading })).toBeVisible();
-        await expect(page.locator(".animate-pulse")).toHaveCount(0);
         await route.verifyLoaded();
         if (vp.width < 768) {
           await expect(page.getByRole("button", { name: "Menu" })).toBeVisible();

@@ -4,6 +4,7 @@ import {
   futureWibDate,
   listAllE2eSchedules,
   loginAsAdmin,
+  loginViaApi,
 } from "./helpers.ts";
 
 test.describe.serial("alur admin Phase 4", () => {
@@ -21,7 +22,7 @@ test.describe.serial("alur admin Phase 4", () => {
   test.beforeAll(async ({ browser }) => {
     const context = await browser.newContext();
     const page = await context.newPage();
-    await loginAsAdmin(page);
+    await loginViaApi(page);
     await cleanupE2ePrefixData(page);
 
     for (const item of [
@@ -45,7 +46,7 @@ test.describe.serial("alur admin Phase 4", () => {
   test.afterAll(async ({ browser }) => {
     const context = await browser.newContext();
     const page = await context.newPage();
-    await loginAsAdmin(page);
+    await loginViaApi(page);
     await cleanupE2ePrefixData(page);
 
     const checkCust = await page.request.get(`/api/customers?q=${encodeURIComponent(`E2E `)}`);
@@ -103,7 +104,7 @@ test.describe.serial("alur admin Phase 4", () => {
   });
 
   test("buka reminder → tulis & simpan draft → Sent → Responded", async ({ page }) => {
-    await loginAsAdmin(page);
+    await loginViaApi(page);
     await page.goto(`/reminders/${reminderAId}`);
 
     await page.getByLabel("Isi pesan reminder").fill(`Halo ${customerAName}, sesi Anda jam 07.00 WIB.`);
@@ -127,7 +128,7 @@ test.describe.serial("alur admin Phase 4", () => {
   });
 
   test("reminder lain Sent → No Response", async ({ page }) => {
-    await loginAsAdmin(page);
+    await loginViaApi(page);
     await page.goto(`/reminders/${reminderBId}`);
 
     await page.getByLabel("Isi pesan reminder").fill(`Halo ${customerBName}, kelas jam 07.00 WIB.`);
@@ -148,7 +149,7 @@ test.describe.serial("alur admin Phase 4", () => {
   });
 
   test("Scheduled→Responded tidak tersedia & ditolak API", async ({ page }) => {
-    await loginAsAdmin(page);
+    await loginViaApi(page);
 
     const custRes = await page.request.get(`/api/customers?q=${encodeURIComponent(customerAName)}`);
     const custBody = (await custRes.json()) as { data: Array<{ id: string }> };
@@ -173,7 +174,7 @@ test.describe.serial("alur admin Phase 4", () => {
   });
 
   test("reschedule → draft stale → simpan ulang → Sent", async ({ page }) => {
-    await loginAsAdmin(page);
+    await loginViaApi(page);
 
     const listRem = await page.request.get(`/api/reminders?scheduleId=${scheduleId}&status=SCHEDULED`);
     const scheduledId = ((await listRem.json()) as { data: Array<{ id: string }> }).data[0]?.id ?? "";
@@ -209,7 +210,7 @@ test.describe.serial("alur admin Phase 4", () => {
   });
 
   test("ubah tipe reminder SCHEDULED", async ({ page }) => {
-    await loginAsAdmin(page);
+    await loginViaApi(page);
 
     const custRes = await page.request.get(`/api/customers?q=${encodeURIComponent(customerBName)}`);
     const custBId = ((await custRes.json()) as { data: Array<{ id: string }> }).data[0]?.id ?? "";
@@ -231,7 +232,7 @@ test.describe.serial("alur admin Phase 4", () => {
   });
 
   test("customer: nama kosong & telepon berhuruf ditolak", async ({ page }) => {
-    await loginAsAdmin(page);
+    await loginViaApi(page);
     await page.goto("/customers");
 
     const dialog = page.getByRole("dialog");
@@ -264,7 +265,7 @@ test.describe.serial("alur admin Phase 4", () => {
   });
 
   test('filter "Perlu follow-up" berfungsi', async ({ page }) => {
-    await loginAsAdmin(page);
+    await loginViaApi(page);
     await page.goto("/customers");
 
     await page.getByLabel("Cari nama atau telepon").fill(`E2E Peserta`);
