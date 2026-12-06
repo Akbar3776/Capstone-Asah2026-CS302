@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as apiModule from "../lib/api.ts";
@@ -18,7 +18,7 @@ describe("CustomerForm", () => {
   });
 
   it("submits valid customer data via POST and calls onSuccess and onClose", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const apiMock = vi.spyOn(apiModule, "apiFetch").mockResolvedValue({
       customer: {
         id: "c-new",
@@ -33,13 +33,17 @@ describe("CustomerForm", () => {
 
     renderWithQuery(<CustomerForm open onClose={onClose} />);
 
-    await user.type(screen.getByLabelText("Nama"), "Budi");
-    await user.type(screen.getByLabelText("Nomor telepon"), "081234567890");
+    await user.click(screen.getByLabelText("Nama"));
+    await user.paste("Budi");
+    await user.click(screen.getByLabelText("Nomor telepon"));
+    await user.paste("081234567890");
     await user.selectOptions(screen.getByLabelText("Segmen"), "UMUM");
-    await user.clear(screen.getByLabelText("Sisa sesi"));
-    await user.type(screen.getByLabelText("Sisa sesi"), "5");
-    await user.clear(screen.getByLabelText("Tanggal bergabung"));
-    await user.type(screen.getByLabelText("Tanggal bergabung"), "2026-12-01");
+    const sessionsInput = screen.getByLabelText("Sisa sesi");
+    await user.clear(sessionsInput);
+    await user.type(sessionsInput, "5");
+    fireEvent.change(screen.getByLabelText("Tanggal bergabung"), {
+      target: { value: "2026-12-01" },
+    });
     await user.click(screen.getByRole("button", { name: "Simpan" }));
 
     await waitFor(() => {
@@ -52,7 +56,7 @@ describe("CustomerForm", () => {
   });
 
   it("displays 422 fieldErrors and focuses the first errored field", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     vi.spyOn(apiModule, "apiFetch").mockRejectedValue(
       new apiModule.ApiError(422, "VALIDATION_ERROR", "Input tidak valid.", {
         phone: ["Nomor telepon hanya boleh berisi angka"],
@@ -61,8 +65,10 @@ describe("CustomerForm", () => {
 
     renderWithQuery(<CustomerForm open onClose={vi.fn()} />);
 
-    await user.type(screen.getByLabelText("Nama"), "Budi");
-    await user.type(screen.getByLabelText("Nomor telepon"), "0812abc");
+    await user.click(screen.getByLabelText("Nama"));
+    await user.paste("Budi");
+    await user.click(screen.getByLabelText("Nomor telepon"));
+    await user.paste("0812abc");
     await user.click(screen.getByRole("button", { name: "Simpan" }));
 
     expect(
@@ -72,7 +78,7 @@ describe("CustomerForm", () => {
   });
 
   it("prefills values in edit mode and submits PATCH", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const apiMock = vi.spyOn(apiModule, "apiFetch").mockResolvedValue({
       customer: {
         id: "c1",
@@ -108,7 +114,7 @@ describe("CustomerForm", () => {
     expect((screen.getByLabelText("Sisa sesi") as HTMLInputElement).value).toBe("4");
 
     await user.clear(nameInput);
-    await user.type(nameInput, "Siti Baru");
+    await user.paste("Siti Baru");
     await user.click(screen.getByRole("button", { name: "Simpan" }));
 
     await waitFor(() => {
@@ -180,7 +186,7 @@ describe("CustomerForm", () => {
   });
 
   it("validates empty required fields without native browser popup and focuses Nama", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const apiMock = vi.spyOn(apiModule, "apiFetch");
 
     renderWithQuery(<CustomerForm open onClose={vi.fn()} />);
@@ -188,7 +194,8 @@ describe("CustomerForm", () => {
     const form = screen.getByRole("button", { name: "Simpan" }).closest("form");
     expect(form).toHaveAttribute("novalidate");
 
-    await user.type(screen.getByLabelText("Nomor telepon"), "081234567890");
+    await user.click(screen.getByLabelText("Nomor telepon"));
+    await user.paste("081234567890");
     await user.click(screen.getByRole("button", { name: "Simpan" }));
 
     expect(await screen.findByText("Nama wajib diisi")).toBeInTheDocument();

@@ -82,6 +82,7 @@ export function CustomersPage() {
         next.delete("q");
       }
       next.delete("page");
+      searchParamsRef.current = next;
       setSearchParamsRef.current(next, { replace: true });
     }, 300);
   }
@@ -96,6 +97,7 @@ export function CustomersPage() {
     if (key !== "page") {
       next.delete("page");
     }
+    searchParamsRef.current = next;
     setSearchParamsRef.current(next);
   }
 

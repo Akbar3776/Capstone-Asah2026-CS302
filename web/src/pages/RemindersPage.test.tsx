@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -79,7 +79,7 @@ describe("RemindersPage", () => {
   });
 
   it("creates reminder via form and displays 422 SCHEDULE_IN_PAST error", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const apiMock = vi
       .spyOn(apiModule, "apiFetch")
       .mockImplementation((path: string, init?: RequestInit) => {
@@ -145,7 +145,8 @@ describe("RemindersPage", () => {
     const addBtns = await screen.findAllByRole("button", { name: /Tambah reminder/i });
     await user.click(addBtns[0]!);
 
-    await user.type(screen.getByLabelText("Cari customer"), "Siti");
+    await user.click(screen.getByLabelText("Cari customer"));
+    await user.paste("Siti");
     await user.click(await screen.findByRole("button", { name: "Pilih Siti Aminah" }));
     expect(await screen.findByRole("option", { name: "Senam Pagi — Selasa, 8 Desember 2026, 07.00 WIB" })).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText("Jadwal"), "s1");
@@ -277,7 +278,7 @@ describe("RemindersPage", () => {
     expect(pastCall).not.toContain("from=");
 
     const callCountBeforeExplicit = reminderCalls().length;
-    await user.type(screen.getByLabelText("Dari tanggal"), "2026-06-01");
+    fireEvent.change(screen.getByLabelText("Dari tanggal"), { target: { value: "2026-06-01" } });
     await waitFor(() => {
       expect(reminderCalls().length).toBeGreaterThan(callCountBeforeExplicit);
     });
@@ -325,7 +326,7 @@ describe("RemindersPage", () => {
 
     const countBeforeExplicitOnSent = reminderCalls().length;
     const fromInput = screen.getByLabelText("Dari tanggal");
-    await user.type(fromInput, "2026-06-01");
+    fireEvent.change(fromInput, { target: { value: "2026-06-01" } });
     await waitFor(() => {
       expect(reminderCalls().length).toBeGreaterThan(countBeforeExplicitOnSent);
     });
@@ -333,7 +334,7 @@ describe("RemindersPage", () => {
     expect(explicitSentCall).toContain("status=SENT");
     expect(explicitSentCall).toContain("from=2026-06-01T00:00:00.000+07:00");
 
-    await user.clear(fromInput);
+    fireEvent.change(fromInput, { target: { value: "" } });
     const countBeforeScheduled = reminderCalls().length;
     await user.click(screen.getByRole("tab", { name: "Terjadwal" }));
     await waitFor(() => {
@@ -472,8 +473,7 @@ describe("RemindersPage", () => {
     expect(apiMock).toHaveBeenCalledWith("/api/customers/c-550");
 
     const dateInput = screen.getByLabelText("Tanggal jadwal") as HTMLInputElement;
-    await user.clear(dateInput);
-    await user.type(dateInput, "2026-12-20");
+    fireEvent.change(dateInput, { target: { value: "2026-12-20" } });
 
     expect(
       await screen.findByRole("option", { name: /Zumba Malam 21 —/ }),
