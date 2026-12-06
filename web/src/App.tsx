@@ -2,10 +2,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth/AuthProvider.tsx";
-import { AppShell } from "./components/AppShell.tsx";
-import { EmptyState } from "./components/ui.tsx";
 import { CustomersPage } from "./pages/CustomersPage.tsx";
 import { LoginPage } from "./pages/LoginPage.tsx";
+import { SchedulesPage } from "./pages/SchedulesPage.tsx";
 
 function RequireAuth() {
   const { admin, isLoading } = useAuth();
@@ -30,26 +29,12 @@ function RequireAuth() {
   return <Outlet />;
 }
 
-function SchedulesPlaceholder() {
-  return (
-    <AppShell>
-      <div className="space-y-4">
-        <h1 className="text-2xl font-bold text-text">Jadwal Mendatang</h1>
-        <EmptyState
-          title="Belum ada jadwal mendatang"
-          description="Jadwal sesi dan peserta akan tampil di halaman ini."
-        />
-      </div>
-    </AppShell>
-  );
-}
-
 export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireAuth />}>
-        <Route path="/" element={<SchedulesPlaceholder />} />
+        <Route path="/" element={<SchedulesPage />} />
         <Route path="/customers" element={<CustomersPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
