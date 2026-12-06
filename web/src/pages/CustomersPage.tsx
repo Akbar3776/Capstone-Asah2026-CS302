@@ -11,6 +11,7 @@ import {
   type Segment,
 } from "../api/customers.ts";
 import { AppShell } from "../components/AppShell.tsx";
+import { usePriorityRefresh } from "../api/priorities.ts";
 import { CustomerForm } from "../components/CustomerForm.tsx";
 import { PriorityBadge } from "../components/PriorityBadge.tsx";
 import { Button, ConfirmDialog, EmptyState, ErrorState, Skeleton } from "../components/ui.tsx";
@@ -46,6 +47,7 @@ export function CustomersPage() {
   const searchParamsRef = useRef(searchParams);
   const setSearchParamsRef = useRef(setSearchParams);
   const queryClient = useQueryClient();
+  const priorityRefresh = usePriorityRefresh([["customers"]]);
 
   useEffect(() => {
     searchParamsRef.current = searchParams;
@@ -131,10 +133,33 @@ export function CustomersPage() {
               Prioritas adalah rekomendasi model, bukan keputusan final.
             </p>
           </div>
-          <Button type="button" onClick={openCreateForm}>
-            Tambah customer
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={priorityRefresh.isRefreshing}
+              onClick={() => priorityRefresh.triggerRefresh()}
+            >
+              {priorityRefresh.isRefreshing ? "Memuat ulang…" : "Muat ulang prioritas"}
+            </Button>
+            <Button type="button" onClick={openCreateForm}>
+              Tambah customer
+            </Button>
+          </div>
         </div>
+
+        <div aria-live="polite" className="text-xs text-muted">
+          {priorityRefresh.statusMessage}
+        </div>
+
+        {priorityRefresh.unavailableMessage ? (
+          <div
+            role="status"
+            className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-text"
+          >
+            {priorityRefresh.unavailableMessage}
+          </div>
+        ) : null}
 
         <div className="grid gap-3 rounded-xl border border-border bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
           <div>
