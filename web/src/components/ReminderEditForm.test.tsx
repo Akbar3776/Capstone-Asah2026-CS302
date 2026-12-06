@@ -1,0 +1,201 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AuthProvider } from "../auth/AuthProvider.tsx";
+import * as apiModule from "../lib/api.ts";
+import { ReminderDetailPage } from "../pages/ReminderDetailPage.tsx";
+import { StatusTimeline } from "./StatusTimeline.tsx";
+
+describe("StatusTimeline & ReminderEditForm", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("renders StatusTimeline as ordered list with WIB timestamps and admin names", () => {
+    render(
+      <StatusTimeline
+        events={[
+          {
+            id: "e1",
+            fromStatus: null,
+            toStatus: "SCHEDULED",
+            changedAt: "2026-12-08T00:00:00.000Z",
+            changedByAdmin: { id: "a1", name: "Admin Sari" },
+          },
+          {
+            id: "e2",
+            fromStatus: "SCHEDULED",
+            toStatus: "SENT",
+            changedAt: "2026-12-08T02:30:00.000Z",
+            changedByAdmin: { id: "a1", name: "Admin Sari" },
+          },
+        ]}
+      />,
+    );
+
+    const list = screen.getByRole("list", { name: /Riwayat status reminder/i });
+    expect(list.tagName).toBe("OL");
+    const items = screen.getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0]?.textContent).toContain("Terjadwal");
+    expect(items[0]?.textContent).toContain("07.00 WIB");
+    expect(items[0]?.textContent).toContain("Admin Sari");
+    expect(items[1]?.textContent).toContain("Terkirim");
+    expect(items[1]?.textContent).toContain("09.30 WIB");
+  });
+
+  it("allows editing SCHEDULED reminder schedule/type, shows stale banner after change, and displays 409 error", async () => {
+    const user = userEvent.setup();
+    let staleFlag = false;
+    let scheduleId = "s1";
+    let failLocked = false;
+
+    const apiMock = vi
+      .spyOn(apiModule, "apiFetch")
+      .mockImplementation((path: string, init?: RequestInit) => {
+        if (path === "/api/auth/me") {
+          return Promise.resolve({
+            admin: { id: "a1", email: "admin@gym.local", name: "Admin" },
+          });
+        }
+        if (path.startsWith("/api/schedules")) {
+          return Promise.resolve({
+            data: [
+              {
+                id: "s1",
+                className: "Senam Pagi",
+                sessionType: "GROUP_CLASS",
+                date: "2026-12-08",
+                time: "07:00",
+                startsAt: "2026-12-08T00:00:00.000Z",
+                durationMinutes: 60,
+                coachName: null,
+                location: null,
+                capacity: 15,
+              },
+              {
+                id: "s2",
+                className: "Yoga Sore",
+                sessionType: "GROUP_CLASS",
+                date: "2026-12-09",
+                time: "16:00",
+                startsAt: "2026-12-09T09:00:00.000Z",
+                durationMinutes: 60,
+                coachName: null,
+                location: null,
+                capacity: 15,
+              },
+            ],
+            pagination: { page: 1, pageSize: 20, totalItems: 2, totalPages: 1 },
+          });
+        }
+        if (path === "/api/reminders/r1" && !init?.method) {
+          return Promise.resolve({
+            reminder: {
+              id: "r1",
+              customerId: "c1",
+              scheduleId,
+              type: "REMINDER",
+              status: "SCHEDULED",
+              sentAt: null,
+              closedAt: null,
+              createdAt: "2026-12-06T00:00:00.000Z",
+            },
+            customer: {
+              id: "c1",
+              name: "Siti Aminah",
+              phone: "628111111111",
+              segment: "LANSIA",
+              remainingSessions: 4,
+              joinedAt: "2026-06-01",
+            },
+            schedule: {
+              id: scheduleId,
+              className: scheduleId === "s2" ? "Yoga Sore" : "Senam Pagi",
+              sessionType: "GROUP_CLASS",
+              date: scheduleId === "s2" ? "2026-12-09" : "2026-12-08",
+              time: scheduleId === "s2" ? "16:00" : "07:00",
+              startsAt:
+                scheduleId === "s2"
+                  ? "2026-12-09T09:00:00.000Z"
+                  : "2026-12-08T00:00:00.000Z",
+              durationMinutes: 60,
+              coachName: null,
+              location: null,
+              capacity: 15,
+            },
+            draft: {
+              id: "d1",
+              reminderId: "r1",
+              content: "Halo Ibu Siti",
+              source: "MANUAL",
+              isStale: staleFlag,
+              updatedAt: "2026-12-06T00:00:00.000Z",
+            },
+            events: [
+              {
+                id: "e1",
+                fromStatus: null,
+                toStatus: "SCHEDULED",
+                changedAt: "2026-12-08T00:00:00.000Z",
+                changedByAdmin: { id: "a1", name: "Admin Sari" },
+              },
+            ],
+          });
+        }
+        if (path === "/api/reminders/r1" && init?.method === "PATCH") {
+          if (failLocked) {
+            return Promise.reject(
+              new apiModule.ApiError(
+                409,
+                "REMINDER_LOCKED",
+                "Reminder yang sudah dikirim atau selesai tidak dapat diubah.",
+              ),
+            );
+          }
+          scheduleId = "s2";
+          staleFlag = true;
+          return Promise.resolve({ reminder: { id: "r1" } });
+        }
+        return Promise.reject(new Error(`Unexpected ${path}`));
+      });
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/reminders/r1"]}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/reminders/:id" element={<ReminderDetailPage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const scheduleSelect = await screen.findByLabelText("Ubah jadwal reminder");
+    await screen.findByRole("option", { name: /Yoga Sore/i });
+    await user.selectOptions(scheduleSelect, "s2");
+    await user.click(screen.getByRole("button", { name: /Simpan perubahan reminder/i }));
+
+    await waitFor(() => {
+      expect(apiMock).toHaveBeenCalledWith(
+        "/api/reminders/r1",
+        expect.objectContaining({ method: "PATCH" }),
+      );
+      expect(
+        screen.getByText(/Jadwal berubah — tinjau & simpan ulang draft/i),
+      ).toBeInTheDocument();
+    });
+
+    failLocked = true;
+    await user.click(screen.getByRole("button", { name: /Simpan perubahan reminder/i }));
+    expect(
+      await screen.findByText(/Reminder yang sudah dikirim atau selesai tidak dapat diubah/i),
+    ).toBeInTheDocument();
+  });
+});

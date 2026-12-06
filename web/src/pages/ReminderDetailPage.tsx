@@ -8,7 +8,9 @@ import {
 } from "../api/reminders.ts";
 import { AppShell } from "../components/AppShell.tsx";
 import { DraftEditor } from "../components/DraftEditor.tsx";
+import { ReminderEditForm } from "../components/ReminderEditForm.tsx";
 import { StatusActions } from "../components/StatusActions.tsx";
+import { StatusTimeline } from "../components/StatusTimeline.tsx";
 import { ErrorState, Skeleton } from "../components/ui.tsx";
 import { formatTanggalJam } from "../lib/format.ts";
 
@@ -44,7 +46,7 @@ export function ReminderDetailPage() {
     );
   }
 
-  const { reminder, customer, schedule, draft } = query.data;
+  const { reminder, customer, schedule, draft, events } = query.data;
   const locked = reminder.status !== "SCHEDULED";
 
   return (
@@ -91,6 +93,15 @@ export function ReminderDetailPage() {
 
         <DraftEditor reminderId={reminder.id} draft={draft} locked={locked} />
         <StatusActions reminderId={reminder.id} status={reminder.status} />
+        {!locked ? (
+          <ReminderEditForm
+            key={`${reminder.id}-${reminder.type}-${reminder.scheduleId}`}
+            reminderId={reminder.id}
+            currentType={reminder.type}
+            currentScheduleId={reminder.scheduleId}
+          />
+        ) : null}
+        <StatusTimeline events={events} />
       </div>
     </AppShell>
   );
