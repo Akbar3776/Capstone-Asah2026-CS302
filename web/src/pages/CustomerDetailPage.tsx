@@ -1,6 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { Link, useParams } from "react-router-dom";
 import { SEGMENT_LABELS, getCustomerDetail } from "../api/customers.ts";
+import { refreshPriorities } from "../api/priorities.ts";
 import { REMINDER_STATUS_LABELS, REMINDER_TYPE_LABELS } from "../api/reminders.ts";
 import { AppShell } from "../components/AppShell.tsx";
 import { PriorityBadge } from "../components/PriorityBadge.tsx";
@@ -22,11 +24,38 @@ function formatPercent(value: number): string {
 
 export function CustomerDetailPage() {
   const { id = "" } = useParams();
+  const queryClient = useQueryClient();
+  const autoRefreshedCustomerIdRef = useRef<string | null>(null);
   const query = useQuery({
     queryKey: ["customer", id],
     queryFn: () => getCustomerDetail(id),
     enabled: Boolean(id),
   });
+
+  const detailPriority = query.data?.priority;
+  const hasTopFactors = Boolean(detailPriority?.topFactors && detailPriority.topFactors.length > 0);
+  const needsExplainRefresh = Boolean(
+    id &&
+      query.data &&
+      (!detailPriority || detailPriority.isStale || !hasTopFactors),
+  );
+
+  useEffect(() => {
+    if (!needsExplainRefresh || autoRefreshedCustomerIdRef.current === id) {
+      return;
+    }
+    autoRefreshedCustomerIdRef.current = id;
+    void refreshPriorities({ customerIds: [id], force: true })
+      .then((res) => {
+        if (res.updated > 0) {
+          return queryClient.invalidateQueries({ queryKey: ["customer", id] });
+        }
+        return undefined;
+      })
+      .catch(() => {
+        // Kegagalan refresh latar belakang tidak menimpa data detail customer yang sudah tampil
+      });
+  }, [id, needsExplainRefresh, queryClient]);
 
   if (query.isLoading) {
     return (
@@ -116,7 +145,7 @@ export function CustomerDetailPage() {
               <h2 className="text-lg font-bold text-text">Prioritas Follow-up</h2>
               <PriorityBadge priority={priority} />
             </div>
-            <p className="mt-1 text-xs text-muted">Rekomendasi, bukan keputusan otomatis.</p>
+            <p className="mt-1 text-xs text-muted">Ini rekomendasi, bukan keputusan otomatis.</p>
 
             {priority ? (
               <div className="mt-4 space-y-4">
@@ -173,11 +202,21 @@ export function CustomerDetailPage() {
                 ) : null}
 
                 {priority.topFactors && priority.topFactors.length > 0 ? (
-                  <div className="space-y-1">
-                    <h3 className="text-xs font-semibold uppercase text-muted">Faktor utama</h3>
-                    <ul className="space-y-1 text-xs text-text">
+                  <div className="space-y-1.5">
+                    <h3 className="text-xs font-semibold uppercase text-muted">
+                      Faktor alasan prioritas
+                    </h3>
+                    <ul
+                      aria-label="Faktor alasan prioritas"
+                      className="space-y-1 text-xs text-text"
+                    >
                       {priority.topFactors.map((factor) => (
-                        <li key={factor.feature}>{factor.feature}</li>
+                        <li key={factor.feature} className="flex items-start gap-1.5">
+                          <span aria-hidden="true" className="font-semibold text-muted">
+                            {factor.direction === "up" ? "↑" : "↓"}
+                          </span>
+                          <span>{factor.text}</span>
+                        </li>
                       ))}
                     </ul>
                   </div>

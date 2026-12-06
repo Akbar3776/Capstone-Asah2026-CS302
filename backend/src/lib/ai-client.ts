@@ -41,6 +41,15 @@ const probabilitiesSchema = z
     message: "Probabilities must sum to 1.0",
   });
 
+export const topFactorSchema = z.object({
+  feature: z.string().min(1),
+  value: z.number().finite(),
+  direction: z.enum(["up", "down"]),
+  text: z.string().trim().min(1),
+});
+
+export type TopFactor = z.infer<typeof topFactorSchema>;
+
 export const predictResponseSchema = z.object({
   model_version: z.string().min(1),
   predictions: z.array(
@@ -48,6 +57,7 @@ export const predictResponseSchema = z.object({
       customer_id: z.string().min(1),
       label: z.enum(["LOW", "MEDIUM", "HIGH"]),
       probabilities: probabilitiesSchema,
+      top_factors: z.array(topFactorSchema).min(2).max(3).optional(),
     }),
   ),
 });
@@ -62,6 +72,7 @@ export interface PredictResult {
       MEDIUM: number;
       HIGH: number;
     };
+    topFactors?: TopFactor[];
   }>;
 }
 
@@ -93,8 +104,12 @@ export interface GenerateDraftResult {
   fallbackReason: string | null;
 }
 
+export interface PredictOptions {
+  explain?: boolean;
+}
+
 export interface AiClient {
-  predict(items: PredictCustomerInput[]): Promise<PredictResult>;
+  predict(items: PredictCustomerInput[], options?: PredictOptions): Promise<PredictResult>;
   generateDraft(req: GenerateDraftInput): Promise<GenerateDraftResult>;
 }
 
@@ -168,12 +183,17 @@ async function postAiJson<T>(
 
 export function createAiClient(config: AiClientConfig): AiClient {
   return {
-    async predict(items: PredictCustomerInput[]): Promise<PredictResult> {
+    async predict(
+      items: PredictCustomerInput[],
+      options?: PredictOptions,
+    ): Promise<PredictResult> {
+      const explain = options?.explain === true;
       const requestBody = {
         customers: items.map((item) => ({
           customer_id: item.customerId,
           features: item.features,
         })),
+        ...(explain ? { explain: true } : {}),
       };
 
       const raw = await postAiJson(
@@ -188,12 +208,17 @@ export function createAiClient(config: AiClientConfig): AiClient {
         throw new HttpError(502, "AI_BAD_RESPONSE", "Jumlah prediksi AI tidak sesuai permintaan.");
       }
 
+      if (explain && raw.predictions.some((pred) => !pred.top_factors || pred.top_factors.length < 2)) {
+        throw new HttpError(502, "AI_BAD_RESPONSE", "Faktor penjelasan prioritas AI tidak valid.");
+      }
+
       return {
         modelVersion: raw.model_version,
         predictions: raw.predictions.map((pred) => ({
           customerId: pred.customer_id,
           label: pred.label,
           probabilities: pred.probabilities,
+          ...(pred.top_factors !== undefined ? { topFactors: pred.top_factors } : {}),
         })),
       };
     },

@@ -1,10 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "../../../generated/prisma/client.js";
-import type { AiClient, CustomerFeatures, PredictResult, PriorityLabel } from "../../lib/ai-client.js";
+import type {
+  AiClient,
+  CustomerFeatures,
+  PredictResult,
+  PriorityLabel,
+  TopFactor,
+} from "../../lib/ai-client.js";
 import { computeFeatures, type FeatureTarget } from "./features.js";
 
 const PREDICT_CHUNK_SIZE = 100;
 const UPSERT_CHUNK_SIZE = 200;
+const EXPLAIN_MAX_CUSTOMERS = 50;
 
 export const PRIORITY_LABEL_RANK: Record<PriorityLabel, number> = {
   LOW: 1,
@@ -32,6 +39,7 @@ interface PredictionWriteItem {
   probHigh: number;
   modelVersion: string;
   features: CustomerFeatures;
+  topFactors: TopFactor[] | null;
 }
 
 export async function refreshPriorities(
@@ -67,12 +75,16 @@ export async function refreshPriorities(
     };
   }
 
+  const shouldExplain = items.length <= EXPLAIN_MAX_CUSTOMERS;
   const toWrite: PredictionWriteItem[] = [];
   let modelVersion: string | null = null;
 
   for (let i = 0; i < items.length; i += PREDICT_CHUNK_SIZE) {
     const chunk = items.slice(i, i + PREDICT_CHUNK_SIZE);
-    const predResult: PredictResult = await aiClient.predict(chunk);
+    const predResult: PredictResult = await aiClient.predict(
+      chunk,
+      shouldExplain ? { explain: true } : undefined,
+    );
     modelVersion = predResult.modelVersion;
 
     for (const pred of predResult.predictions) {
@@ -89,6 +101,7 @@ export async function refreshPriorities(
         probHigh: pred.probabilities.HIGH,
         modelVersion: predResult.modelVersion,
         features,
+        topFactors: shouldExplain ? (pred.topFactors ?? null) : null,
       });
     }
   }
@@ -107,6 +120,7 @@ export async function refreshPriorities(
           ${item.probHigh}::double precision,
           ${item.modelVersion}::text,
           ${JSON.stringify(item.features)}::jsonb,
+          ${item.topFactors ? JSON.stringify(item.topFactors) : null}::jsonb,
           ${asOf}::timestamptz
         )`,
       );
@@ -122,6 +136,7 @@ export async function refreshPriorities(
           prob_high,
           model_version,
           features,
+          top_factors,
           predicted_at
         )
         VALUES ${Prisma.join(valuesSql)}
@@ -133,6 +148,7 @@ export async function refreshPriorities(
           prob_high = EXCLUDED.prob_high,
           model_version = EXCLUDED.model_version,
           features = EXCLUDED.features,
+          top_factors = EXCLUDED.top_factors,
           predicted_at = EXCLUDED.predicted_at
       `;
     }

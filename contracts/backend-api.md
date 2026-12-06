@@ -212,7 +212,20 @@ Query parameter standar untuk daftar: `?page=1&pageSize=20` (`page >= 1`, `pageS
         "consecutive_no_response": 3,
         "tenure_days": 180
       },
-      "topFactors": null
+      "topFactors": [
+        {
+          "feature": "days_since_last_visit",
+          "value": 45,
+          "direction": "up",
+          "text": "Sudah 45 hari tidak datang"
+        },
+        {
+          "feature": "consecutive_no_response",
+          "value": 3,
+          "direction": "up",
+          "text": "3 reminder berturut-turut tidak direspons"
+        }
+      ]
     },
     "upcomingSchedules": [],
     "bookings": [],
@@ -362,8 +375,9 @@ Query parameter standar untuk daftar: `?page=1&pageSize=20` (`page >= 1`, `pageS
 - Body: `{"customerIds"?: string[] (uuid <=500), "force"?: boolean}`.
 - Tanpa `customerIds` (atau `force=false`): hanya memproses customer yang stale. Bila tidak ada yang stale → `200 {"updated": 0, "skipped": N, "modelVersion": null}` tanpa memanggil AI.
 - Menghitung 9 fitur via SQL pada `asOf`, memanggil `ai-service` `/predict` per chunk 100 customer, upsert `priority_predictions` (`predictedAt = asOf`).
+- Jika total customer yang diprediksi `<= 50`, backend mengirim `"explain": true` ke `/predict` dan menyimpan `topFactors` (2–3 butir `{feature, value, direction, text}`). Bila >50 customer, `explain` tidak dikirim dan `topFactors` diset `null`.
 - Response `200`: `{"updated": 12, "skipped": 0, "modelVersion": "rf-v1.0.0"}`.
-- Bila AI gagal → `503 AI_SERVICE_UNAVAILABLE` dan prediksi lama tidak diubah.
+- Bila `top_factors` tidak sesuai kontrak saat `explain=true` → `502 AI_BAD_RESPONSE` dan prediksi lama tidak diubah; bila AI gagal → `503 AI_SERVICE_UNAVAILABLE` dan prediksi lama tidak diubah.
 
 #### `GET /api/dashboard/summary` (Tambahan — Phase 7)
 - Query: `weeks?` (`1..26`, default `8`).
