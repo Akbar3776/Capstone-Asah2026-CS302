@@ -1,6 +1,5 @@
 from typing import Literal, Protocol
 
-import httpx
 from google import genai
 from google.genai import errors, types
 
@@ -44,9 +43,11 @@ class GoogleGenAIClient:
             )
         except errors.APIError as exc:
             raise _classify_api_error(exc) from exc
-        except (TimeoutError, httpx.TimeoutException) as exc:
+        except TimeoutError as exc:
             raise GeminiCallError("timeout", retryable=True, message=str(exc)) from exc
         except Exception as exc:
+            if "timeout" in type(exc).__name__.lower():
+                raise GeminiCallError("timeout", retryable=True, message=str(exc)) from exc
             raise GeminiCallError("api_error", retryable=True, message=str(exc)) from exc
 
         text = response.text
