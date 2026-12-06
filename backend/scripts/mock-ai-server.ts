@@ -15,6 +15,7 @@ const predictRequestSchema = z.object({
     )
     .min(1)
     .max(500),
+  explain: z.boolean().optional(),
 });
 
 const generateDraftRequestSchema = z.object({
@@ -57,6 +58,40 @@ function classifyMockPriority(features: z.infer<typeof customerFeaturesSchema>):
     label: "LOW",
     probabilities: { LOW: 0.85, MEDIUM: 0.12, HIGH: 0.03 },
   };
+}
+
+interface MockTopFactor {
+  feature: string;
+  value: number;
+  direction: "up" | "down";
+  text: string;
+}
+
+function buildMockTopFactors(
+  features: z.infer<typeof customerFeaturesSchema>,
+  label: PriorityLabel,
+): MockTopFactor[] {
+  const recencyDir: "up" | "down" = label === "LOW" ? "down" : "up";
+  return [
+    {
+      feature: "days_since_last_visit",
+      value: features.days_since_last_visit,
+      direction: recencyDir,
+      text: `Sudah ${features.days_since_last_visit} hari tidak datang`,
+    },
+    {
+      feature: "visits_30d",
+      value: features.visits_30d,
+      direction: features.visits_30d === 0 ? "up" : "down",
+      text: `${features.visits_30d} kunjungan dalam 30 hari terakhir`,
+    },
+    {
+      feature: "consecutive_no_response",
+      value: features.consecutive_no_response,
+      direction: features.consecutive_no_response > 0 ? "up" : "down",
+      text: `${features.consecutive_no_response} reminder berturut-turut tidak direspons`,
+    },
+  ];
 }
 
 function formatIndonesianDate(ymd: string): string {
@@ -142,12 +177,16 @@ async function handleMockRequest(
         sendJson(res, 422, { detail: parsed.error.issues });
         return;
       }
+      const shouldExplain = parsed.data.explain === true;
       const predictions = parsed.data.customers.map((item) => {
         const classified = classifyMockPriority(item.features);
         return {
           customer_id: item.customer_id,
           label: classified.label,
           probabilities: classified.probabilities,
+          ...(shouldExplain
+            ? { top_factors: buildMockTopFactors(item.features, classified.label) }
+            : {}),
         };
       });
       sendJson(res, 200, {
