@@ -1,8 +1,9 @@
-import type { PrismaClient, SessionType } from "../../../generated/prisma/client.js";
+import type { AttendanceStatus, PrismaClient, Segment, SessionType } from "../../../generated/prisma/client.js";
 import type { PaginatedResult } from "../../lib/pagination.js";
 import { paginatedResponse } from "../../lib/pagination.js";
 import { isPast, toInstant, toWibParts } from "../../lib/time.js";
 import { HttpError } from "../../lib/validate.js";
+import { toPrioritySummary, type PrioritySummaryDto } from "../customers/customers.service.js";
 
 export interface ScheduleDto {
   id: string;
@@ -163,17 +164,83 @@ export async function createSchedule(
   return toScheduleDto(created);
 }
 
+export interface ScheduleParticipantDto {
+  bookingId: string;
+  attendance: AttendanceStatus;
+  customer: {
+    id: string;
+    name: string;
+    phone: string;
+    segment: Segment;
+  };
+  priority: PrioritySummaryDto | null;
+  reminders: Array<{
+    id: string;
+    type: string;
+    status: string;
+  }>;
+}
+
 export async function getScheduleById(
   prisma: PrismaClient,
   scheduleId: string,
-): Promise<{ schedule: ScheduleDto; participants: unknown[] }> {
+): Promise<{ schedule: ScheduleDto; participants: ScheduleParticipantDto[] }> {
   const found = await prisma.schedule.findUnique({ where: { id: scheduleId } });
   if (!found) {
     throw new HttpError(404, "NOT_FOUND", "Jadwal tidak ditemukan.");
   }
+
+  const now = new Date();
+  const bookings = await prisma.booking.findMany({
+    where: { scheduleId },
+    include: {
+      customer: {
+        include: {
+          priorityPrediction: true,
+          reminders: {
+            where: { scheduleId },
+            orderBy: { createdAt: "desc" },
+            select: { id: true, type: true, status: true },
+          },
+        },
+      },
+    },
+  });
+
+  bookings.sort((a, b) => {
+    const rankA = a.customer.priorityPrediction?.labelRank ?? 0;
+    const rankB = b.customer.priorityPrediction?.labelRank ?? 0;
+    if (rankA !== rankB) {
+      return rankB - rankA;
+    }
+    const probA = a.customer.priorityPrediction?.probHigh ?? -1;
+    const probB = b.customer.priorityPrediction?.probHigh ?? -1;
+    if (probA !== probB) {
+      return probB - probA;
+    }
+    return a.customer.name.localeCompare(b.customer.name, "id");
+  });
+
+  const participants: ScheduleParticipantDto[] = bookings.map((booking) => ({
+    bookingId: booking.id,
+    attendance: booking.attendance,
+    customer: {
+      id: booking.customer.id,
+      name: booking.customer.name,
+      phone: booking.customer.phone,
+      segment: booking.customer.segment,
+    },
+    priority: toPrioritySummary(
+      booking.customer.priorityPrediction,
+      booking.customer.historyChangedAt,
+      now,
+    ),
+    reminders: booking.customer.reminders,
+  }));
+
   return {
     schedule: toScheduleDto(found),
-    participants: [],
+    participants,
   };
 }
 

@@ -8,6 +8,7 @@ import { getPrisma } from "./db/prisma.js";
 import { HttpError } from "./lib/validate.js";
 import { createRequireAuth } from "./middleware/require-auth.js";
 import { createProtectedAuthRouter, createPublicAuthRouter } from "./modules/auth/auth.routes.js";
+import { createBookingsRouter } from "./modules/bookings/bookings.routes.js";
 import { createCustomersRouter } from "./modules/customers/customers.routes.js";
 import { createSchedulesRouter } from "./modules/schedules/schedules.routes.js";
 
@@ -89,6 +90,7 @@ export function createApp(options?: AppOptions): Express {
     app.use("/api/auth", createProtectedAuthRouter(resolvedEnv));
     app.use("/api/customers", createCustomersRouter(resolvedPrisma));
     app.use("/api/schedules", createSchedulesRouter(resolvedPrisma));
+    app.use("/api", createBookingsRouter(resolvedPrisma));
 
     options?.configureRoutes?.(app, { prisma: resolvedPrisma, env: resolvedEnv });
   } else {
