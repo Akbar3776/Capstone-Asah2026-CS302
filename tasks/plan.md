@@ -1,6 +1,6 @@
 # Implementation Plan — Gymnasyum Smart Reminder & Follow-up (A26-CS302)
 
-> **Status dokumen:** v1.14 · disusun 2026-12-06 (riwayat revisi §12) · sumber: `docs/[Asah 2026] Project Plan - A26-CS302.docx` (selanjutnya **PP**) + `docs/[Asah 2026] Use Case UMKM - Gymnasyum_ Smart Reminder & Follow-up.docx` (selanjutnya **UC**, §2.13).
+> **Status dokumen:** v1.15 · disusun 2026-12-06 (riwayat revisi §12) · sumber: `docs/[Asah 2026] Project Plan - A26-CS302.docx` (selanjutnya **PP**) + `docs/[Asah 2026] Use Case UMKM - Gymnasyum_ Smart Reminder & Follow-up.docx` (selanjutnya **UC**, §2.13).
 > **Pembaca:** eksekutor (Antigravity / agen lain / anggota tim). Dokumen ini *self-contained*: semua kontrak penting dari PP & UC sudah disalin ke sini, jadi `.docx` hanya perlu dibuka untuk konfirmasi.
 > **Checklist eksekusi:** `tasks/todo.md`. **Keputusan terbuka:** §9 (Q-01..Q-21 terjawab/pakai default per v1.7) — jawab "pakai default" bila setuju.
 
@@ -335,7 +335,7 @@ Phase 5  T48(T04,T10) ─ T49(T03,T11,T40) ─ T50 ─┬─ T51(T33,T38)
          T82 ⇐ T81,T50,T51,T52,T53 ;  T83(T43)
 Phase 6  T54(T53,T27) ─ T55 ─ T56(T82) ; T57(T55) ; T84(T83,T76)
 Phase 7  [Checkpoint 6] ─ T58 ─ T59 ; T60(T23) ─ T61(T47,T48,T50) ; T62(T45) ; T86(T59,T61,T62)
-Phase 8  T63..T69, T85(T55), T87(T59), T88(T36,T81) ─ T89(T83,T84) ─ T90 (T66 ⇐ Checkpoint 7 atau keputusan skip)
+Phase 8  T63..T69, T85(T55), T87(T59), T88(T36,T81) ─ T89(T83,T84) ─ T90 ─ T91, T92(T33,T34) (T66 ⇐ Checkpoint 7 atau keputusan skip)
 ```
 
 ### 4.3 Strategi paralelisasi
@@ -1222,6 +1222,22 @@ Format: **ID — Judul · Ukuran · Mode · Track (PJ dari PP)**. ID **T70–T77
 - **AC:** (1) dialog yang dibuka dari detail customer di luar 100 teratas menampilkan nama customer itu dan reminder berhasil dibuat; (2) jadwal ke-21 atau lebih (urutan waktu) bisa dipilih di dialog & di form ubah; (3) form ubah reminder menampilkan jadwal saat ini sebagai pilihan terpilih; (4) E2E tetap hijau.
 - **Verify:** `npm --prefix web test -- src/pages/RemindersPage.test.tsx src/components/ReminderEditForm.test.tsx && npm --prefix web run e2e`
 
+#### T91 — Web: pilihan jadwal ikut direset saat tanggal di SchedulePicker diganti · XS · [Sequential] · FS
+- **Depends on:** T90
+- **Ref:** C-08, C-09, U-04
+- **Deskripsi & kontrak:** Temuan verifikasi T90 (2026-12-07). `SchedulePicker` hanya mengganti `dateOverride` saat tanggal diubah; `value` (jadwal terpilih) tetap. Bila jadwal itu tidak ada di daftar tanggal baru, React otomatis menampilkan opsi pertama yang tidak disabled, sedangkan state tetap menyimpan jadwal lama. Akibatnya di `ReminderEditForm` (tanpa placeholder): pilih jadwal Y di tanggal B → ganti tanggal ke C → layar menampilkan jadwal saat ini/opsi pertama, tetapi "Simpan perubahan reminder" mengirim `scheduleId` = Y. Di dialog Tambah Reminder tidak terjadi karena ada placeholder + `required`. Perbaikan: saat tanggal diganti, panggil `onChange(currentSchedule?.id ?? "")` sehingga yang tampil = yang dikirim. Sekalian: untuk tanggal hari ini, `from` = waktu sekarang (bukan 00:00 WIB) agar jadwal yang sudah mulai tidak ditawarkan (backend akan menolaknya dengan 422 `SCHEDULE_IN_PAST`).
+- **Files:** `web/src/components/SchedulePicker.tsx`, `web/src/components/ReminderEditForm.test.tsx`
+- **AC:** (1) test regresi: di form ubah, pilih jadwal di tanggal B → ganti ke tanggal C → simpan → payload `PATCH` berisi `scheduleId` jadwal saat ini (bukan jadwal dari tanggal B) dan opsi yang terpilih di layar sama dengan payload; (2) di dialog Tambah Reminder, mengganti tanggal mengembalikan pilihan ke placeholder; (3) untuk tanggal hari ini, request daftar jadwal memakai `from` ≥ waktu sekarang; (4) E2E tetap hijau.
+- **Verify:** `npm --prefix web test -- src/components/ReminderEditForm.test.tsx src/pages/RemindersPage.test.tsx && npm --prefix web run e2e`
+
+#### T92 — Web: stabilkan unit test yang gagal saat suite penuh berjalan paralel · S · [Parallel-Safe] · FS
+- **Depends on:** T33, T34
+- **Ref:** C-12; plan §3.3
+- **Deskripsi & kontrak:** Temuan verifikasi Checkpoint 8 (2026-12-07): `npm --prefix web test` gagal 3 dari 3 run penuh di laptop demo (Windows), padahal file yang sama lulus 3× bila dijalankan sendiri. (1) `CustomersPage.test.tsx` › "preserves both search query and Perlu follow-up toggle…" → `?needsFollowUp=true` tanpa `q=Budi`. Penyebab di aplikasi: `handleSearchChange` (debounce 300 ms) dan `updateFilter` membaca `searchParamsRef.current`, yang baru diperbarui di `useEffect` setelah render. Bila debounce menulis `q` lalu toggle diklik sebelum effect berjalan, toggle membaca params lama dan menimpa `q` (jendela sempit di browser asli, lebar saat CPU sibuk). Perbaikan: set `searchParamsRef.current = next` tepat sebelum setiap `setSearchParams` (tulis-langsung), tanpa mengubah test. (2) `CustomerForm.test.tsx` › "submits valid customer data…" timeout 5.116–5.162 ms (batas 5.000 ms) karena mengetik ±30 karakter dengan `userEvent`. Percepat input yang panjang (mis. `user.paste` / `user.type` dengan `delay: null` untuk field non-validasi). Hanya bila tetap gagal: naikkan `testTimeout` untuk file itu saja (≤15 s, komentar alasan). Dilarang menghapus/melemahkan assertion, `.skip`, atau mengurangi worker.
+- **Files:** `web/src/pages/CustomersPage.tsx`, `web/src/components/CustomerForm.test.tsx`
+- **AC:** (1) `npm --prefix web test` (suite penuh) hijau 5× berturut-turut di laptop demo; (2) assertion kedua test tidak berubah; (3) floor-guard bersih.
+- **Verify:** `for i in 1 2 3 4 5; do npm --prefix web test || exit 1; done && bash scripts/floor-guard.sh`
+
 #### T64 — Matriks uji & template log hasil uji · S · [Parallel-Safe] · DS (Gabriel, koordinator)
 - **Depends on:** T56
 - **Ref:** C-12, U-01..U-13, U-LOG, S-13 (Google Sheets), S-10 (GitHub Issues/Projects)
@@ -1263,7 +1279,7 @@ Format: **ID — Judul · Ukuran · Mode · Track (PJ dari PP)**. ID **T70–T77
 - **Verify:** `grep -cE "#[0-9]+" docs/testing/uat-feedback.md`
 
 #### T69 — Regresi final di versi deploy & checklist pengumpulan · S · [Sequential] · Semua
-- **Depends on:** T63, T64, T65, T66, T67, T68, T85, T87, T88, T89, T90
+- **Depends on:** T63, T64, T65, T66, T67, T68, T85, T87, T88, T89, T90, T91, T92
 - **Ref:** C-12, H-1..H-6, U-11, J-W4
 - **Deskripsi & kontrak:** jalankan seluruh perintah §3.3 (lint, typecheck, test penuh, build, floor guard, gitleaks, audit), warm-up, E2E lewat URL tunnel (menulis data uji "E2E " ke DB demo lalu membersihkannya → **hanya dengan izin manusia** (✅ izin diberikan 2026-12-06 untuk run regresi final T69, dijalankan setelah semua dependensi di atas selesai; satu run, boleh diulang sekali setelah PR perbaikan bila run pertama menemukan bug; tiap run mencatat jumlah baris sebelum/sesudah), catat jumlah baris sebelum/sesudah seperti T56), rubrik draft (T26), `ml.evaluate`. Isi log uji (Google Sheets + salinan CSV `docs/testing/test-log.csv`). `docs/submission-checklist.md`: H-1..H-6 masing-masing dengan tautan/path bukti (H-1: `APP_URL` di domain tim — aktif selama laptop demo menyala — + video demo, D-31). Tag rilis `v1.0.0`.
 - **Files:** `docs/testing/test-log.csv`, `docs/submission-checklist.md`, `docs/demo.md`
@@ -1389,3 +1405,4 @@ Prisma 7 (`prisma.config.ts`, driver adapter, pengaman perintah destruktif untuk
 | v1.12 | 2026-12-06 | Verifikasi Checkpoint 6: `demo.sh` + tunnel bernama diuji ulang verifikator (warmup 3/3, `/customers/…` 200, cookie `HttpOnly; Secure; SameSite=Lax`, Postgres & `gai` hanya 127.0.0.1, cleanup bersih, token tidak tercetak); sisa uji ponsel oleh manusia. T85 baru (Phase 8): backend mode demo hanya mendengar di 127.0.0.1. Uji manual fitur tambahan di Checkpoint 7 diganti E2E (T86 baru); E2E mode remote berikutnya hanya di T69 dengan izin manusia |
 | v1.13 | 2026-12-06 | Verifikasi Checkpoint 7 disetujui (E2E 17/17 2× di mesin verifikator, DB tak berubah, timeout Gemini per panggilan diuji dengan server menggantung: putus 1,55 s & header `X-Server-Timeout: 10` terkirim). T87 baru (Phase 8): label rentang waktu & pekan di dashboard. Catatan T82: lokator `getByText("Manual")` diperketat (`exact`) — teks aplikasi tidak lagi diubah demi lokator tes |
 | v1.14 | 2026-12-06 | Permintaan tim: paginasi Jadwal & Reminder. T88 (komponen `Pagination` bersama + paginasi & filter "Mulai tanggal" di Jadwal), T89 (paginasi Reminder + `e2e/pagination.spec.ts`), T90 (pemilih customer & jadwal di form reminder tidak lagi terpotong di 100 customer / 20 jadwal pertama). API tidak berubah (D-15). Izin E2E remote T69 diberikan; T69 kini juga menunggu T85, T87–T90 |
+| v1.15 | 2026-12-07 | Verifikasi Phase 8 (PR #87–#99): kode & dokumen T63–T67, T85, T87–T90 sesuai; EX-01 diperiksa ulang (`effect` hanya lewat CLI `prisma` → `@prisma/config`, tidak dimuat runtime); E2E 19/19 2×, DB tak berubah. T91 baru: SchedulePicker mengirim jadwal yang tidak tampil setelah tanggal diganti. T92 baru: `npm --prefix web test` gagal saat suite penuh di laptop demo (race `searchParamsRef` di `CustomersPage` + timeout `CustomerForm.test`). T69 kini juga menunggu T91 & T92 |
