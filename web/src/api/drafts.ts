@@ -11,6 +11,12 @@ export interface DraftRecord {
   updatedAt: string;
 }
 
+export interface GenerateDraftResponse {
+  content: string;
+  source: "GEMINI" | "TEMPLATE";
+  fallbackReason: string | null;
+}
+
 export function saveDraft(
   reminderId: string,
   payload: { content: string; source: DraftSource },
@@ -18,5 +24,11 @@ export function saveDraft(
   return apiFetch<{ draft: DraftRecord }>(`/api/reminders/${reminderId}/draft`, {
     method: "PUT",
     body: JSON.stringify(payload),
+  });
+}
+
+export function generateDraft(reminderId: string): Promise<GenerateDraftResponse> {
+  return apiFetch<GenerateDraftResponse>(`/api/reminders/${reminderId}/draft/generate`, {
+    method: "POST",
   });
 }
