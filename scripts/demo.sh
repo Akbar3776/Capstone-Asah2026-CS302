@@ -153,10 +153,10 @@ if command -v cygpath >/dev/null 2>&1; then
   WEB_DIST_DIR="$(cygpath -m "$WEB_DIST_DIR")"
 fi
 
-echo "[demo] Menjalankan backend produksi di port 3000 (log: logs/backend.log)..."
+echo "[demo] Menjalankan backend produksi di 127.0.0.1:3000 (log: logs/backend.log)..."
 (
   cd "$REPO_ROOT/backend"
-  exec env NODE_ENV=production WEB_DIST_DIR="$WEB_DIST_DIR" AI_SERVICE_URL="http://localhost:7860" node dist/src/server.js
+  exec env NODE_ENV=production HOST=127.0.0.1 WEB_DIST_DIR="$WEB_DIST_DIR" AI_SERVICE_URL="http://localhost:7860" node dist/src/server.js
 ) > "$REPO_ROOT/logs/backend.log" 2>&1 &
 BACKEND_PID=$!
 
