@@ -1,6 +1,6 @@
 # Implementation Plan — Gymnasyum Smart Reminder & Follow-up (A26-CS302)
 
-> **Status dokumen:** v1.11 · disusun 2026-12-06 (riwayat revisi §12) · sumber: `docs/[Asah 2026] Project Plan - A26-CS302.docx` (selanjutnya **PP**) + `docs/[Asah 2026] Use Case UMKM - Gymnasyum_ Smart Reminder & Follow-up.docx` (selanjutnya **UC**, §2.13).
+> **Status dokumen:** v1.12 · disusun 2026-12-06 (riwayat revisi §12) · sumber: `docs/[Asah 2026] Project Plan - A26-CS302.docx` (selanjutnya **PP**) + `docs/[Asah 2026] Use Case UMKM - Gymnasyum_ Smart Reminder & Follow-up.docx` (selanjutnya **UC**, §2.13).
 > **Pembaca:** eksekutor (Antigravity / agen lain / anggota tim). Dokumen ini *self-contained*: semua kontrak penting dari PP & UC sudah disalin ke sini, jadi `.docx` hanya perlu dibuka untuk konfirmasi.
 > **Checklist eksekusi:** `tasks/todo.md`. **Keputusan terbuka:** §9 (Q-01..Q-21 terjawab/pakai default per v1.7) — jawab "pakai default" bila setuju.
 
@@ -334,8 +334,8 @@ Phase 5  T48(T04,T10) ─ T49(T03,T11,T40) ─ T50 ─┬─ T51(T33,T38)
          T75 ⇐ T18,T28,T49 (label: T23)         
          T82 ⇐ T81,T50,T51,T52,T53 ;  T83(T43)
 Phase 6  T54(T53,T27) ─ T55 ─ T56(T82) ; T57(T55) ; T84(T83,T76)
-Phase 7  [Checkpoint 6] ─ T58 ─ T59 ; T60(T23) ─ T61(T47,T48,T50) ; T62(T45)
-Phase 8  T63..T69 (T66 ⇐ Checkpoint 7 atau keputusan skip)
+Phase 7  [Checkpoint 6] ─ T58 ─ T59 ; T60(T23) ─ T61(T47,T48,T50) ; T62(T45) ; T86(T59,T61,T62)
+Phase 8  T63..T69, T85(T55) (T66 ⇐ Checkpoint 7 atau keputusan skip)
 ```
 
 ### 4.3 Strategi paralelisasi
@@ -463,7 +463,7 @@ Ditulis ke `CONSTRAINTS.md` oleh T02 dan ditegakkan oleh `scripts/floor-guard.sh
 | Model | F1-macro ≥0,75 & > baseline | `python -m ml.evaluate --min-f1 0.75` (exit ≠0 jika gagal) | T20 — gate kualitas; **tidak** memblokir deploy model terbaik (D-21) |
 | Latensi `/predict` | <2 s untuk 500 customer (warm) | `pytest ai-service/tests/test_predict.py -k latency` | T22/T23 |
 | Draft | ≥27/30 lolos rubrik | `python ai-service/eval/run_rubric.py` + penilaian manual | T26 |
-| Responsif | tanpa scroll horizontal di 360/768/1366 | `web/e2e/responsive.spec.ts` (cek setelah data termuat) | T81 (`/dashboard`: T56) |
+| Responsif | tanpa scroll horizontal di 360/768/1366 | `web/e2e/responsive.spec.ts` (cek setelah data termuat) | T81 (`/dashboard`: T86) |
 | Aksesibilitas | elemen interaktif bisa di-Tab, label form, kontras AA, status tidak hanya warna | review manual + RTL `getByRole/getByLabelText` | tiap task UI |
 
 ### 6.3 Security baseline (PP R-9, S-05, S-07 + skill `security-and-hardening`; X-7 berarti bukan tingkat produksi, **tetapi baseline ini tetap wajib**)
@@ -1161,6 +1161,14 @@ Format: **ID — Judul · Ukuran · Mode · Track (PJ dari PP)**. ID **T70–T77
 - **AC:** (1) URL wa.me ter-encode benar untuk teks dengan baris baru, `&`, `?`, emoji; (2) tombol tersembunyi bila draft belum tersimpan/stale; (3) salin memanggil clipboard & menampilkan konfirmasi.
 - **Verify:** `npm --prefix web test -- src/components/ShareDraft.test.tsx`
 
+#### T86 — E2E fitur tambahan Phase 7 & `/dashboard` responsif · S · [Sequential] · FS
+- **Depends on:** T59, T61, T62
+- **Ref:** C-12, C-16, U-11, U-12, X-1, X-6
+- **Deskripsi & kontrak:** Mengganti uji manual "fitur tambahan dicoba di 360 px & 1366 px" di Checkpoint Phase 7 (keputusan tim: pengecekan dikerjakan agen lewat Playwright). `e2e/extras.spec.ts` — satu `test` per fitur, data berawalan "E2E " & dibersihkan di `afterAll`: (a) `/dashboard` menampilkan setiap nilai ringkasan sebagai teks (nilai `null` tampil "—"); (b) detail customer menampilkan 2–3 faktor prioritas (teks) + catatan "Ini rekomendasi, bukan keputusan otomatis" (pakai mock AI yang mengembalikan `top_factors`); (c) editor reminder: tombol "Salin" & tautan "Buka WhatsApp" tersembunyi sebelum draft disimpan, tampil setelah disimpan, dan `href` wa.me berisi teks ter-encode benar (baris baru, `&`, `?`). `responsive.spec.ts`: tambah route `/dashboard` (24 screenshot, tunggu data termuat seperti v1.10). Bug aplikasi → PR `fix(...)` terpisah; assertion tidak dilemahkan.
+- **Files:** `web/e2e/extras.spec.ts`, `web/e2e/responsive.spec.ts`, `backend/scripts/mock-ai-server.ts`
+- **AC:** (1) `npm --prefix web run e2e` hijau dua kali berturut-turut; (2) tiap fitur Phase 7 punya test bernama sama & lulus; (3) 24 screenshot tanpa scroll horizontal; (4) jumlah baris DB `gymnasyum` & `gymnasyum_test` tidak berubah.
+- **Verify:** `npm --prefix web run e2e && npm --prefix web run e2e && npm --prefix web test`
+
 **Checkpoint Phase 7** — lihat `tasks/todo.md`.
 
 ### Phase 8 — Hardening, Pengujian Menyeluruh & Sinkronisasi Dokumentasi (J-W4)
@@ -1172,6 +1180,14 @@ Format: **ID — Judul · Ukuran · Mode · Track (PJ dari PP)**. ID **T70–T77
 - **Files:** `backend/src/app.ts`, `backend/tests/security.test.ts`, `docs/security.md`
 - **AC:** (1) semua endpoint terlindungi → 401 tanpa cookie (test); (2) audit tanpa high/critical reachable yang tidak tercatat; (3) gitleaks bersih; (4) `docs/security.md` memuat threat model & daftar kontrol.
 - **Verify:** `npm --prefix backend test -- tests/security.test.ts && npm --prefix backend audit --omit=dev --audit-level=high && npm --prefix web audit --omit=dev --audit-level=high && pip-audit -r ai-service/requirements.txt` (exit ≠0 hanya boleh bila setiap advisory tercatat di tabel Exceptions `CONSTRAINTS.md` dengan pemilik & tanggal kedaluwarsa)
+
+#### T85 — Backend mode demo hanya mendengar di 127.0.0.1 · XS · [Parallel-Safe] · FS
+- **Depends on:** T55
+- **Ref:** R-9, S-07; D-31
+- **Deskripsi & kontrak:** Temuan verifikasi Checkpoint 6: `app.listen(env.PORT)` mendengar di semua interface (`0.0.0.0`/`::`) sementara `TRUST_PROXY_HOPS=1` — klien di jaringan lokal yang bisa menjangkau port 3000 dapat memalsukan `X-Forwarded-For` (mengakali rate limit login) dan login lewat HTTP polos. Saat ini termitigasi Windows Firewall (profil Public aktif, tanpa aturan allow masuk untuk `node.exe`), tetapi satu klik "Allow" membukanya. `src/config/env.ts`: `HOST` opsional (kosong → perilaku sekarang, dev tidak berubah); `src/server.ts`: `app.listen(env.PORT, env.HOST, …)` bila diisi; `scripts/demo.sh`: jalankan backend dengan `HOST=127.0.0.1`; `backend/.env.example`: dokumentasikan `HOST`.
+- **Files:** `backend/src/config/env.ts`, `backend/src/server.ts`, `scripts/demo.sh`, `backend/.env.example`
+- **AC:** (1) saat `demo.sh` berjalan, port 3000 hanya terikat ke `127.0.0.1` (`netstat`); (2) `APP_URL/api/health` tetap 200 lewat tunnel (route `localhost:3000`); (3) tanpa `HOST`, dev & test tidak berubah.
+- **Verify:** `npm --prefix backend run typecheck && npm --prefix backend test && bash scripts/floor-guard.sh` · manual: `bash scripts/demo.sh` lalu `netstat -ano | grep ":3000 .*LISTEN"` & `APP_URL=https://gymnasyum.akbar3776.me bash scripts/warmup.sh`
 
 #### T64 — Matriks uji & template log hasil uji · S · [Parallel-Safe] · DS (Gabriel, koordinator)
 - **Depends on:** T56
@@ -1216,7 +1232,7 @@ Format: **ID — Judul · Ukuran · Mode · Track (PJ dari PP)**. ID **T70–T77
 #### T69 — Regresi final di versi deploy & checklist pengumpulan · S · [Sequential] · Semua
 - **Depends on:** T63, T64, T65, T66, T67, T68
 - **Ref:** C-12, H-1..H-6, U-11, J-W4
-- **Deskripsi & kontrak:** jalankan seluruh perintah §3.3 (lint, typecheck, test penuh, build, floor guard, gitleaks, audit), warm-up, E2E lewat URL tunnel, rubrik draft (T26), `ml.evaluate`. Isi log uji (Google Sheets + salinan CSV `docs/testing/test-log.csv`). `docs/submission-checklist.md`: H-1..H-6 masing-masing dengan tautan/path bukti (H-1: `APP_URL` di domain tim — aktif selama laptop demo menyala — + video demo, D-31). Tag rilis `v1.0.0`.
+- **Deskripsi & kontrak:** jalankan seluruh perintah §3.3 (lint, typecheck, test penuh, build, floor guard, gitleaks, audit), warm-up, E2E lewat URL tunnel (menulis data uji "E2E " ke DB demo lalu membersihkannya → **hanya dengan izin manusia**, catat jumlah baris sebelum/sesudah seperti T56), rubrik draft (T26), `ml.evaluate`. Isi log uji (Google Sheets + salinan CSV `docs/testing/test-log.csv`). `docs/submission-checklist.md`: H-1..H-6 masing-masing dengan tautan/path bukti (H-1: `APP_URL` di domain tim — aktif selama laptop demo menyala — + video demo, D-31). Tag rilis `v1.0.0`.
 - **Files:** `docs/testing/test-log.csv`, `docs/submission-checklist.md`, `docs/demo.md`
 - **AC:** (1) semua perintah hijau & tercatat (gate F1 lulus, atau keterbatasan D-21 disetujui tim); (2) setiap H-x punya bukti & tidak ada issue prioritas tinggi terbuka; (3) video demo alur F-1 (≤5 menit) terekam & ditautkan di `docs/demo.md` + README (cadangan R-7/S-09); (4) tag `v1.0.0` terdorong.
 - **Verify:** `bash scripts/floor-guard.sh && npm --prefix backend run lint && npm --prefix backend run typecheck && npm --prefix backend run test:coverage && npm --prefix backend run build && npm --prefix web run lint && npm --prefix web run typecheck && npm --prefix web test && npm --prefix web run build && ruff check ml ai-service && ruff format --check ml ai-service && mypy ai-service/app && pytest ml/tests ai-service/tests -q && APP_URL=https://gymnasyum.akbar3776.me bash scripts/warmup.sh && E2E_BASE_URL=https://gymnasyum.akbar3776.me E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… npm --prefix web run e2e`; lalu `python -m ml.evaluate --min-f1 0.75` (hasil dicatat, D-21)
@@ -1337,3 +1353,4 @@ Prisma 7 (`prisma.config.ts`, driver adapter, pengaman perintah destruktif untuk
 | v1.9 | 2026-12-06 | Uji manual Checkpoint Phase 4 diganti E2E Playwright otomatis (keputusan tim): T80 harness terisolasi (DB `gymnasyum_e2e`, port 3100/5174, kredensial acak per run, mode remote) & T81 spec alur admin Phase 4 + responsif 3 lebar dengan screenshot, ditambahkan ke Phase 4. T56 menyusut jadi perluasan Phase 5 (mock AI, Buat Draft, prioritas) + run lewat tunnel. Checkpoint Phase 4 memakai hasil E2E + laporan per butir |
 | v1.10 | 2026-12-06 | Verifikasi Checkpoint 4 & Phase 5: Checkpoint 4 disetujui (E2E hijau 2× di mesin verifikator, DB `gymnasyum` tidak berubah, responsif dicek ulang dengan data termuat). Catatan T81: `responsive.spec.ts` harus menunggu data termuat (sebelumnya mengecek skeleton). Uji manual Checkpoint Phase 5 diganti E2E otomatis (keputusan tim): T82 baru — mock AI ber-mode kontrol (simulasi AI mati) + mode `E2E_AI=real` dengan ai-service lokal. T83 baru — `/reminders` default jadwal mendatang & tanggal berformat Indonesia. T56 menyusut jadi run mode remote lewat tunnel (dengan izin manusia) |
 | v1.11 | 2026-12-06 | Verifikasi Checkpoint 5 disetujui (E2E mock 2× + ai-service asli 1× hijau di mesin verifikator — draft `GEMINI` tanpa frasa waktu relatif; DB `gymnasyum` tidak berubah; urutan fitur model = `FEATURE_ORDER`, peringatan sklearn "feature names" hanya kosmetik). T84 baru (Phase 6): tab Terkirim di `/reminders` tanpa batas tanggal default & format tanggal di form ubah reminder |
+| v1.12 | 2026-12-06 | Verifikasi Checkpoint 6: `demo.sh` + tunnel bernama diuji ulang verifikator (warmup 3/3, `/customers/…` 200, cookie `HttpOnly; Secure; SameSite=Lax`, Postgres & `gai` hanya 127.0.0.1, cleanup bersih, token tidak tercetak); sisa uji ponsel oleh manusia. T85 baru (Phase 8): backend mode demo hanya mendengar di 127.0.0.1. Uji manual fitur tambahan di Checkpoint 7 diganti E2E (T86 baru); E2E mode remote berikutnya hanya di T69 dengan izin manusia |
