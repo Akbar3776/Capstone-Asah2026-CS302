@@ -95,7 +95,7 @@ export function ReminderDetailPage() {
         <StatusActions reminderId={reminder.id} status={reminder.status} />
         {!locked ? (
           <ReminderEditForm
-            key={`${reminder.id}-${reminder.type}-${reminder.scheduleId}`}
+            key={reminder.id}
             reminderId={reminder.id}
             currentType={reminder.type}
             currentScheduleId={reminder.scheduleId}

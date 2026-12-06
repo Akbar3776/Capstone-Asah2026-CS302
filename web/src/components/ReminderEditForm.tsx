@@ -19,8 +19,16 @@ export function ReminderEditForm({
   const queryClient = useQueryClient();
   const [type, setType] = useState<ReminderType>(currentType);
   const [scheduleId, setScheduleId] = useState(currentScheduleId);
+  const [prevPropsKey, setPrevPropsKey] = useState(`${currentType}|${currentScheduleId}`);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  const nextPropsKey = `${currentType}|${currentScheduleId}`;
+  if (nextPropsKey !== prevPropsKey) {
+    setPrevPropsKey(nextPropsKey);
+    setType(currentType);
+    setScheduleId(currentScheduleId);
+  }
 
   const schedulesQuery = useQuery({
     queryKey: ["schedules", "upcoming-for-reminder-edit"],
