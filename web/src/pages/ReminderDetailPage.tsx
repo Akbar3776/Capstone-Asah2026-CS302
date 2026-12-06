@@ -9,6 +9,7 @@ import {
 import { AppShell } from "../components/AppShell.tsx";
 import { DraftEditor } from "../components/DraftEditor.tsx";
 import { ReminderEditForm } from "../components/ReminderEditForm.tsx";
+import { ShareDraft } from "../components/ShareDraft.tsx";
 import { StatusActions } from "../components/StatusActions.tsx";
 import { StatusTimeline } from "../components/StatusTimeline.tsx";
 import { ErrorState, Skeleton } from "../components/ui.tsx";
@@ -92,6 +93,7 @@ export function ReminderDetailPage() {
         </div>
 
         <DraftEditor reminderId={reminder.id} draft={draft} locked={locked} />
+        <ShareDraft phone={customer.phone} draft={draft} />
         <StatusActions reminderId={reminder.id} status={reminder.status} />
         {!locked ? (
           <ReminderEditForm
