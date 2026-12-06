@@ -178,4 +178,21 @@ describe("CustomerForm", () => {
       );
     });
   });
+
+  it("validates empty required fields without native browser popup and focuses Nama", async () => {
+    const user = userEvent.setup();
+    const apiMock = vi.spyOn(apiModule, "apiFetch");
+
+    renderWithQuery(<CustomerForm open onClose={vi.fn()} />);
+
+    const form = screen.getByRole("button", { name: "Simpan" }).closest("form");
+    expect(form).toHaveAttribute("novalidate");
+
+    await user.type(screen.getByLabelText("Nomor telepon"), "081234567890");
+    await user.click(screen.getByRole("button", { name: "Simpan" }));
+
+    expect(await screen.findByText("Nama wajib diisi")).toBeInTheDocument();
+    expect(document.activeElement).toBe(screen.getByLabelText("Nama"));
+    expect(apiMock).not.toHaveBeenCalled();
+  });
 });

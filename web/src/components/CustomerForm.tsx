@@ -116,6 +116,19 @@ export function CustomerForm({ open, customer, onClose }: CustomerFormProps) {
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    const clientErrors: Record<string, string[]> = {};
+    if (name.trim() === "") {
+      clientErrors.name = ["Nama wajib diisi"];
+    }
+    if (phone.trim() === "") {
+      clientErrors.phone = ["Nomor telepon wajib diisi"];
+    }
+    if (Object.keys(clientErrors).length > 0) {
+      setFieldErrors(clientErrors);
+      focusFirstErroredField(clientErrors);
+      setFormError(null);
+      return;
+    }
     setFieldErrors({});
     setFormError(null);
     mutation.mutate();
@@ -148,7 +161,7 @@ export function CustomerForm({ open, customer, onClose }: CustomerFormProps) {
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-4">
         <Field id="customer-name" label="Nama" error={fieldErrors.name?.[0]}>
           {(controlProps) => (
             <input
