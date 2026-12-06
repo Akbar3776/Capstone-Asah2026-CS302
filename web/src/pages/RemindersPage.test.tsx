@@ -145,7 +145,9 @@ describe("RemindersPage", () => {
     const addBtns = await screen.findAllByRole("button", { name: /Tambah reminder/i });
     await user.click(addBtns[0]!);
 
-    await user.selectOptions(screen.getByLabelText("Customer"), "c1");
+    await user.type(screen.getByLabelText("Cari customer"), "Siti");
+    await user.click(await screen.findByRole("button", { name: "Pilih Siti Aminah" }));
+    expect(await screen.findByRole("option", { name: "Senam Pagi — Selasa, 8 Desember 2026, 07.00 WIB" })).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText("Jadwal"), "s1");
     await user.selectOptions(screen.getByLabelText("Tipe"), "FOLLOW_UP");
     await user.click(screen.getByRole("button", { name: "Simpan" }));
@@ -407,6 +409,88 @@ describe("RemindersPage", () => {
     await user.click(screen.getByLabelText("Tampilkan yang sudah lewat"));
     await waitFor(() => {
       expect(screen.getByTestId("location-search").textContent).not.toContain("page=2");
+    });
+  });
+
+  it("loads initial customer outside top 100 from URL and allows selecting a 21st+ schedule on a future date (T90 AC 1 & 2)", async () => {
+    const user = userEvent.setup();
+    const apiMock = vi
+      .spyOn(apiModule, "apiFetch")
+      .mockImplementation((path: string, init?: RequestInit) => {
+        if (path === "/api/auth/me") {
+          return Promise.resolve({
+            admin: { id: "a1", email: "admin@gym.local", name: "Admin" },
+          });
+        }
+        if (path === "/api/customers/c-550") {
+          return Promise.resolve({
+            customer: {
+              id: "c-550",
+              name: "Ibu Ratna 550",
+              phone: "6280000550",
+              segment: "IBU",
+              remainingSessions: 3,
+              joinedAt: "2026-06-01",
+            },
+            priority: null,
+            upcomingSchedules: [],
+            bookings: [],
+            reminders: [],
+          });
+        }
+        if (path.startsWith("/api/schedules") && path.includes("2026-12-20")) {
+          return Promise.resolve({
+            data: [
+              {
+                id: "s21",
+                className: "Zumba Malam 21",
+                sessionType: "GROUP_CLASS",
+                date: "2026-12-20",
+                time: "19:00",
+                startsAt: "2026-12-20T12:00:00.000Z",
+                durationMinutes: 60,
+                coachName: "Coach Maya",
+                location: "Studio A",
+                capacity: 20,
+              },
+            ],
+            pagination: { page: 1, pageSize: 100, totalItems: 1, totalPages: 1 },
+          });
+        }
+        if (path === "/api/reminders" && init?.method === "POST") {
+          return Promise.resolve({ reminder: { id: "r-new" } });
+        }
+        return Promise.resolve({
+          data: [],
+          pagination: { page: 1, pageSize: 20, totalItems: 0, totalPages: 0 },
+        });
+      });
+
+    renderRemindersPage("/reminders?new=1&customerId=c-550");
+
+    expect(await screen.findByText("Ibu Ratna 550")).toBeInTheDocument();
+    expect(apiMock).toHaveBeenCalledWith("/api/customers/c-550");
+
+    const dateInput = screen.getByLabelText("Tanggal jadwal") as HTMLInputElement;
+    await user.clear(dateInput);
+    await user.type(dateInput, "2026-12-20");
+
+    expect(
+      await screen.findByRole("option", { name: /Zumba Malam 21 —/ }),
+    ).toBeInTheDocument();
+    expect(apiMock).toHaveBeenCalledWith(expect.stringContaining("pageSize=100"));
+
+    await user.selectOptions(screen.getByLabelText("Jadwal"), "s21");
+    await user.click(screen.getByRole("button", { name: "Simpan" }));
+
+    await waitFor(() => {
+      expect(apiMock).toHaveBeenCalledWith(
+        "/api/reminders",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ customerId: "c-550", scheduleId: "s21", type: "REMINDER" }),
+        }),
+      );
     });
   });
 });
