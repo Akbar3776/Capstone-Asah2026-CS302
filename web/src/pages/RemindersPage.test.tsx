@@ -493,4 +493,108 @@ describe("RemindersPage", () => {
       );
     });
   });
+
+  it("uses current time for today from filter and resets schedule selection to placeholder when date changes (T91 AC 2 & 3)", async () => {
+    const user = userEvent.setup({ delay: null });
+    const todayWib = toDateKeyWib(new Date());
+
+    const apiMock = vi.spyOn(apiModule, "apiFetch").mockImplementation((path: string) => {
+      if (path === "/api/auth/me") {
+        return Promise.resolve({
+          admin: { id: "a1", email: "admin@gym.local", name: "Admin" },
+        });
+      }
+      if (path.startsWith("/api/schedules") && path.includes("2026-12-20")) {
+        return Promise.resolve({
+          data: [
+            {
+              id: "s21",
+              className: "Zumba Malam 21",
+              sessionType: "GROUP_CLASS",
+              date: "2026-12-20",
+              time: "19:00",
+              startsAt: "2026-12-20T12:00:00.000Z",
+              durationMinutes: 60,
+              coachName: null,
+              location: null,
+              capacity: 20,
+            },
+          ],
+          pagination: { page: 1, pageSize: 100, totalItems: 1, totalPages: 1 },
+        });
+      }
+      if (path.startsWith("/api/schedules") && path.includes("2026-12-21")) {
+        return Promise.resolve({
+          data: [
+            {
+              id: "s22",
+              className: "Pilates Pagi 22",
+              sessionType: "GROUP_CLASS",
+              date: "2026-12-21",
+              time: "08:00",
+              startsAt: "2026-12-21T01:00:00.000Z",
+              durationMinutes: 60,
+              coachName: null,
+              location: null,
+              capacity: 20,
+            },
+          ],
+          pagination: { page: 1, pageSize: 100, totalItems: 1, totalPages: 1 },
+        });
+      }
+      if (path.startsWith("/api/schedules")) {
+        return Promise.resolve({
+          data: [
+            {
+              id: "s-today",
+              className: "Senam Hari Ini",
+              sessionType: "GROUP_CLASS",
+              date: todayWib,
+              time: "23:30",
+              startsAt: `${todayWib}T16:30:00.000Z`,
+              durationMinutes: 60,
+              coachName: null,
+              location: null,
+              capacity: 15,
+            },
+          ],
+          pagination: { page: 1, pageSize: 100, totalItems: 1, totalPages: 1 },
+        });
+      }
+      return Promise.resolve({
+        data: [],
+        pagination: { page: 1, pageSize: 20, totalItems: 0, totalPages: 0 },
+      });
+    });
+
+    renderRemindersPage();
+
+    const beforeOpenMs = Date.now();
+    await user.click(await screen.findByRole("button", { name: /Tambah reminder/i }));
+    expect(await screen.findByRole("option", { name: /Senam Hari Ini —/ })).toBeInTheDocument();
+
+    const todayScheduleCall = apiMock.mock.calls
+      .map(([callPath]) => String(callPath))
+      .find((callPath) => callPath.startsWith("/api/schedules"));
+    expect(todayScheduleCall).toBeDefined();
+    const todayParams = new URLSearchParams(todayScheduleCall!.split("?")[1] ?? "");
+    const fromParam = todayParams.get("from");
+    expect(fromParam).not.toBeNull();
+    const fromMs = Date.parse(fromParam!);
+    expect(Number.isNaN(fromMs)).toBe(false);
+    expect(fromMs).toBeGreaterThanOrEqual(beforeOpenMs);
+    expect(fromMs).toBeLessThanOrEqual(Date.now());
+
+    const dateInput = screen.getByLabelText("Tanggal jadwal") as HTMLInputElement;
+    const scheduleSelect = screen.getByLabelText("Jadwal") as HTMLSelectElement;
+
+    fireEvent.change(dateInput, { target: { value: "2026-12-20" } });
+    expect(await screen.findByRole("option", { name: /Zumba Malam 21 —/ })).toBeInTheDocument();
+    await user.selectOptions(scheduleSelect, "s21");
+    expect(scheduleSelect).toHaveValue("s21");
+
+    fireEvent.change(dateInput, { target: { value: "2026-12-21" } });
+    expect(await screen.findByRole("option", { name: /Pilates Pagi 22 —/ })).toBeInTheDocument();
+    expect(scheduleSelect).toHaveValue("");
+  });
 });
