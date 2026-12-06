@@ -119,3 +119,13 @@ export function changeReminderStatus(
     },
   );
 }
+
+export function updateReminder(
+  id: string,
+  payload: { type?: ReminderType; scheduleId?: string },
+): Promise<{ reminder: ReminderDetailResponse["reminder"] }> {
+  return apiFetch<{ reminder: ReminderDetailResponse["reminder"] }>(`/api/reminders/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
