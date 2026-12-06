@@ -1,6 +1,6 @@
 # Implementation Plan — Gymnasyum Smart Reminder & Follow-up (A26-CS302)
 
-> **Status dokumen:** v1.8 · disusun 2026-12-06 (riwayat revisi §12) · sumber: `docs/[Asah 2026] Project Plan - A26-CS302.docx` (selanjutnya **PP**) + `docs/[Asah 2026] Use Case UMKM - Gymnasyum_ Smart Reminder & Follow-up.docx` (selanjutnya **UC**, §2.13).
+> **Status dokumen:** v1.9 · disusun 2026-12-06 (riwayat revisi §12) · sumber: `docs/[Asah 2026] Project Plan - A26-CS302.docx` (selanjutnya **PP**) + `docs/[Asah 2026] Use Case UMKM - Gymnasyum_ Smart Reminder & Follow-up.docx` (selanjutnya **UC**, §2.13).
 > **Pembaca:** eksekutor (Antigravity / agen lain / anggota tim). Dokumen ini *self-contained*: semua kontrak penting dari PP & UC sudah disalin ke sini, jadi `.docx` hanya perlu dibuka untuk konfirmasi.
 > **Checklist eksekusi:** `tasks/todo.md`. **Keputusan terbuka:** §9 (Q-01..Q-21 terjawab/pakai default per v1.7) — jawab "pakai default" bila setuju.
 
@@ -166,7 +166,7 @@ Dibaca penuh 2026-12-06. UC adalah brief kebutuhan dari program/mitra; PP adalah
 | UC-I6 | GenAI membuat draft dari jadwal, info customer, **dan hasil klasifikasi prioritas** | §5.4 (`priority` di request), T24, T25, T52 |
 | UC-I7 | Admin meninjau & menyunting draft sebelum dipakai | T41, T44, T53 |
 | UC-I8 | Evaluasi model terukur di test set & dibandingkan baseline sederhana | T19, T20, T21 |
-| UC-I9 | Scheduled → Sent → Responded / No Response end-to-end lewat pencatatan admin | T40, T45, T56 |
+| UC-I9 | Scheduled → Sent → Responded / No Response end-to-end lewat pencatatan admin | T40, T45, T81, T56 |
 | UC-H1 | MVP: prototype web (customer, jadwal, reminder, status) + dataset terproses + model via inference API + draft GenAI yang bisa ditinjau & disunting | Checkpoint Phase 6 |
 | UC-H2 | Dokumentasi: arsitektur · skema DB · struktur & sumber data · asumsi data · preprocessing · hasil analisis histori · evaluasi vs baseline · API & prompt · cara penggunaan · keterbatasan | T65 · T65 · T15 · T15 · T74 · T17 · T21 · T66 & T26 · T67 · T67 |
 | UC-D | Sumber data: dummy/synthetic yang mewakili customer, jadwal latihan, kehadiran, riwayat reminder, respons, status follow-up | T14, T15 |
@@ -250,7 +250,7 @@ Aktivasi venv: Git Bash `source .venv/Scripts/activate` · PowerShell `.venv\Scr
 | Typecheck | `npm --prefix backend run typecheck && npm --prefix web run typecheck && mypy ai-service/app` |
 | Test fokus | `npm --prefix backend test -- tests/auth.test.ts` · `npm --prefix web test -- src/pages/LoginPage.test.tsx` · `pytest ai-service/tests/test_predict.py -q` · `pytest ml/tests/test_features.py -q` |
 | Test penuh | `npm --prefix backend run test:coverage && npm --prefix web test && pytest ml/tests --cov=ml --cov-fail-under=70 -q && pytest ai-service/tests --cov=ai-service/app --cov-fail-under=80 -q` |
-| E2E lokal | `E2E_ADMIN_EMAIL=... E2E_ADMIN_PASSWORD=... npm --prefix web run e2e` (db + seed + backend + web + mock AI harus sudah jalan) |
+| E2E lokal | `npm --prefix web run e2e` (menyiapkan DB `gymnasyum_e2e` & menjalankan backend :3100 + web :5174 sendiri; cukup Postgres compose berjalan — T80) |
 | E2E tunnel | `E2E_BASE_URL=https://gymnasyum.akbar3776.me E2E_ADMIN_EMAIL=... E2E_ADMIN_PASSWORD=... npm --prefix web run e2e` (instal browser sekali: `npm --prefix web exec -- playwright install chromium`) |
 | Floor guard | `bash scripts/floor-guard.sh` |
 | Secret scan | `docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:<pin> git /repo --redact --no-banner` (mode `git` = memindai **riwayat**; Git Bash: awali `MSYS_NO_PATHCONV=1` dan ganti `$PWD` dengan `$(pwd -W)`) |
@@ -328,10 +328,11 @@ Phase 4  T71+T73 ─ T28 ;  T10+T71 ─ T29 ─ T30(T72) ─ T31 ─ T77
          T37 ─ T39 ─┬─ T40 ─┬─ T42(T35,T41) ; T46(T32) ─ T47(T33,T76)
                     ├─ T41 ─┘
                     └─ T43(T31,T33) ─ T44(T41) ─ T45(T40,T77) ─ T76
+         T80(T28,T30) ─ T81(T34,T36,T38,T42,T45,T47,T76)
 Phase 5  T48(T04,T10) ─ T49(T03,T11,T40) ─ T50 ─┬─ T51(T33,T38)
                                                 ├─ T52(T41) ─ T53(T44)
          T75 ⇐ T18,T28,T49 (label: T23)         
-Phase 6  T54(T53,T27) ─ T55 ─ T56(+T34,T36,T38,T45,T51,T76) ; T57(T55)
+Phase 6  T54(T53,T27) ─ T55 ─ T56(T81,T51,T53) ; T57(T55)
 Phase 7  [Checkpoint 6] ─ T58 ─ T59 ; T60(T23) ─ T61(T47,T48,T50) ; T62(T45)
 Phase 8  T63..T69 (T66 ⇐ Checkpoint 7 atau keputusan skip)
 ```
@@ -461,7 +462,7 @@ Ditulis ke `CONSTRAINTS.md` oleh T02 dan ditegakkan oleh `scripts/floor-guard.sh
 | Model | F1-macro ≥0,75 & > baseline | `python -m ml.evaluate --min-f1 0.75` (exit ≠0 jika gagal) | T20 — gate kualitas; **tidak** memblokir deploy model terbaik (D-21) |
 | Latensi `/predict` | <2 s untuk 500 customer (warm) | `pytest ai-service/tests/test_predict.py -k latency` | T22/T23 |
 | Draft | ≥27/30 lolos rubrik | `python ai-service/eval/run_rubric.py` + penilaian manual | T26 |
-| Responsif | tanpa scroll horizontal di 360/768/1366 | `web/e2e/responsive.spec.ts` | T56 |
+| Responsif | tanpa scroll horizontal di 360/768/1366 | `web/e2e/responsive.spec.ts` | T81 (route Phase 5: T56) |
 | Aksesibilitas | elemen interaktif bisa di-Tab, label form, kontras AA, status tidak hanya warna | review manual + RTL `getByRole/getByLabelText` | tiap task UI |
 
 ### 6.3 Security baseline (PP R-9, S-05, S-07 + skill `security-and-hardening`; X-7 berarti bukan tingkat produksi, **tetapi baseline ini tetap wajib**)
@@ -979,6 +980,22 @@ Format: **ID — Judul · Ukuran · Mode · Track (PJ dari PP)**. ID **T70–T77
 - **AC:** (1) probabilitas tampil sebagai teks persen (bukan hanya grafik/warna); (2) histori & reminder tampil dengan empty state masing-masing; (3) link reminder menuju detail reminder; (4) 404 → halaman "Customer tidak ditemukan"; kartu prioritas memuat catatan "Rekomendasi, bukan keputusan otomatis" (X-6).
 - **Verify:** `npm --prefix web test -- src/pages/CustomerDetailPage.test.tsx`
 
+#### T80 — Harness E2E Playwright terisolasi · M · [Sequential] · FS
+- **Depends on:** T28, T30
+- **Ref:** C-12, U-11, U-12; §3.3, D-30
+- **Deskripsi & kontrak:** Pasang `@playwright/test` (devDependency `web`, versi di-pin) dan `playwright.config.ts` dengan dua mode. **Mode lokal** (default, `E2E_BASE_URL` kosong) = stack E2E yang terpisah dari stack dev manusia: DB `gymnasyum_e2e` di Postgres compose (`localhost:5433`; dibuat bila belum ada dengan `CREATE DATABASE`, lalu `prisma migrate deploy` + seed `data/synthetic` dengan anchor hari ini WIB; DB harus siap sebelum backend start — verifikasi urutan `webServer` vs `globalSetup`), backend `:3100` & web `:5174 --strictPort` lewat `webServer` (`reuseExistingServer: false`; port terpakai → gagal cepat dengan pesan jelas). **Semua** env backend & Prisma diberikan eksplisit (`DATABASE_URL=…/gymnasyum_e2e`, `JWT_SECRET` & `AI_SERVICE_API_KEY` acak per run, `AI_SERVICE_URL=http://127.0.0.1:8001`) — `dotenv` tidak menimpa env yang sudah ada, jadi `backend/.env` milik manusia tidak terpakai. Admin E2E (`e2e-admin@gymnasyum.local`, password acak per run) dibagikan ke worker lewat `process.env` dan tidak pernah dicetak/di-log/di-commit. `vite.config.ts`: target proxy `/api` dari `E2E_API_TARGET` (default `http://localhost:3000`). **Mode remote** (`E2E_BASE_URL` diisi): tanpa `webServer` & tanpa seed; `E2E_ADMIN_EMAIL`/`E2E_ADMIN_PASSWORD` wajib (gagal cepat); `trace: 'off'` agar password admin asli tidak terekam. Umum: chromium, `trace: 'on-first-retry'` (mode lokal), `screenshot: 'only-on-failure'`, timeout 60 s; `web/playwright-report/` & `web/test-results/` di-`.gitignore`; `web/.env.example` menjelaskan variabel E2E. `e2e/auth.spec.ts` (smoke): kunjungan tanpa sesi → `/login`; password salah → pesan galat; login benar → app shell; logout → `/login`. Tanpa `waitForTimeout`, `test.only`, atau `test.skip`.
+- **Files:** `web/playwright.config.ts`, `web/e2e/global-setup.ts`, `web/e2e/auth.spec.ts`, `web/vite.config.ts`, `web/package.json`, `web/.env.example`, `.gitignore`
+- **AC:** (1) `npm --prefix web run e2e -- e2e/auth.spec.ts` hijau dari keadaan bersih (DB `gymnasyum_e2e` belum ada) dan hijau lagi pada run kedua; (2) jumlah baris tiap tabel di DB `gymnasyum` & `gymnasyum_test` sama sebelum dan sesudah run (dicek & dilaporkan); (3) password admin tidak tercetak di output terminal; mode remote men-set `trace: 'off'`; (4) mode remote tanpa kredensial → exit ≠ 0 dengan pesan jelas; (5) `npm --prefix web test` (Vitest) tetap hijau dan tidak menjalankan `e2e/**`.
+- **Verify:** `npm --prefix web exec -- playwright install chromium && npm --prefix web run e2e -- e2e/auth.spec.ts && npm --prefix web test`
+
+#### T81 — E2E alur admin Phase 4 & responsif · M · [Sequential] · FS
+- **Depends on:** T80, T34, T36, T38, T42, T45, T47, T76
+- **Ref:** C-08..C-11, U-01..U-04, U-09, U-11, U-12, F-1, UC-I9
+- **Deskripsi & kontrak:** `e2e/admin-flow.spec.ts` — satu `test` per butir alur Checkpoint Phase 4, bernama sama dengan butirnya agar laporan bisa dipetakan 1:1: (a) buat jadwal besok (nama berawalan "E2E ") → tambah peserta → reminder `SCHEDULED`; (b) buka reminder → tulis & simpan draft → Tandai Terkirim → Tandai Direspons, timeline memuat 3 status berwaktu; (c) reminder lain → Terkirim → Tidak Merespons; (d) di `SCHEDULED` tombol Direspons tidak ada **dan** `page.request.post('/api/reminders/:id/status', {data:{to:'RESPONDED'}})` → 422 `INVALID_TRANSITION`; (e) ubah jam jadwal → draft ditandai kedaluwarsa → Tandai Terkirim ditolak/nonaktif → simpan ulang → Terkirim berhasil; (f) ubah tipe reminder `SCHEDULED`; (g) form customer: nama kosong & telepon berhuruf ditolak dengan pesan galat; tambah/ubah/hapus customer "E2E " berhasil; (h) filter "Perlu follow-up" hanya menampilkan customer yang memenuhi kriteria. Data uji dibuat lewat UI dan dibersihkan lewat API di `afterAll` (penting untuk mode remote T56). `e2e/responsive.spec.ts` — untuk 360×740, 768×1024, 1366×768 di semua route yang ada (`/login`, `/`, `/schedules/:id`, `/customers`, `/customers/:id`, `/reminders`, `/reminders/:id`): `document.documentElement.scrollWidth ≤ innerWidth`, navigasi & tombol aksi utama terlihat, screenshot satu halaman penuh ke `web/test-results/screens/<route>-<lebar>.png` untuk ditinjau. Bug yang ditemukan diperbaiki lewat PR `fix` terpisah (Refs task asal) sebelum spec dibuat hijau — **jangan** melemahkan assertion.
+- **Files:** `web/e2e/admin-flow.spec.ts`, `web/e2e/responsive.spec.ts`, `web/e2e/helpers.ts`
+- **AC:** (1) `npm --prefix web run e2e` hijau dua kali berturut-turut; (2) tiap butir alur Checkpoint Phase 4 punya test bernama sama dan lulus; (3) 21 screenshot (7 route × 3 lebar) tersimpan, tanpa scroll horizontal; (4) tidak tersisa data berawalan "E2E " setelah run.
+- **Verify:** `npm --prefix web run e2e && npm --prefix web run e2e && npm --prefix web test`
+
 **Checkpoint Phase 4** — lihat `tasks/todo.md`.
 
 ### Phase 5 — Integrasi Backend ↔ AI (Lane FS + pendamping AE)
@@ -1059,13 +1076,13 @@ Format: **ID — Judul · Ukuran · Mode · Track (PJ dari PP)**. ID **T70–T77
 - **AC:** (1) dengan `TUNNEL_TOKEN`: `bash scripts/demo.sh` menjalankan tunnel bernama; dari jaringan lain (mis. ponsel dengan data seluler) `APP_URL/api/health` 200 dan `APP_URL/customers/…` tidak 404; tanpa token: jatuh ke quick tunnel dengan peringatan; (2) login di browser lewat `APP_URL` berhasil, cookie `Secure; HttpOnly`; (3) `req.ip` = IP klien asli (rate limit login per IP bekerja), nilai `TRUST_PROXY_HOPS` tercatat di `docs/deploy.md`; (4) `docker ps`: Postgres & `gai` hanya `127.0.0.1`, Ctrl+C menghentikan backend & container, token tidak pernah tercetak di output/log; (5) prasyarat yang hilang → exit 1 dengan pesan jelas.
 - **Verify:** `bash scripts/demo.sh` (biarkan berjalan), lalu di terminal lain: `curl -fsS https://gymnasyum.akbar3776.me/api/health && curl -fsS -o /dev/null -w "%{http_code}\n" https://gymnasyum.akbar3776.me/customers` (200) `&& docker ps --format "{{.Names}} {{.Ports}}"` (Postgres & `gai` hanya 127.0.0.1)
 
-#### T56 — E2E Playwright: alur utama & responsif · M · [Sequential] · FS + Semua (review)
-- **Depends on:** T34, T36, T38, T45, T51, T53, T76 (run lokal); T55 (run lewat URL tunnel)
+#### T56 — E2E Playwright: langkah AI & run lewat tunnel · S · [Sequential] · FS + Semua (review)
+- **Depends on:** T81, T51, T53 (run lokal); T55 (run lewat URL tunnel)
 - **Ref:** U-11, U-12, U-04, U-09, F-1, C-12
-- **Deskripsi & kontrak:** `playwright.config.ts` (`baseURL` dari `E2E_BASE_URL` default `http://localhost:5173`; `E2E_ADMIN_EMAIL`/`E2E_ADMIN_PASSWORD` wajib — gagal cepat dengan pesan jelas bila kosong; chromium, trace on-first-retry, timeout 60 s untuk cold start; stack lokal dijalankan manual sebelum test). `web/.env.example` memuat ketiga variabel. `e2e/main-flow.spec.ts`: login → buat jadwal besok → tambah customer → lihat badge prioritas → buka reminder → Buat Draft → sunting → Simpan → Tandai Terkirim → Tandai Direspons; reminder kedua → Tidak Merespons; pastikan tombol Responded tidak ada di SCHEDULED; hapus data uji di akhir (cleanup via API). `e2e/responsive.spec.ts`: untuk 360×740, 768×1024, 1366×768 di semua route `docs/ui/screens.md` (`/login`, `/`, `/schedules/:id`, `/customers`, `/customers/:id`, `/reminders`, `/reminders/:id`, `/dashboard` bila ada) → `scrollWidth ≤ innerWidth` dan tombol aksi utama terlihat.
-- **Files:** `web/playwright.config.ts`, `web/e2e/main-flow.spec.ts`, `web/e2e/responsive.spec.ts`, `web/.env.example`
-- **AC:** (1) kedua spec hijau terhadap stack lokal (mock AI); (2) hijau terhadap URL tunnel (`scripts/demo.sh` berjalan); (3) data uji dibersihkan (tidak tersisa customer/jadwal berawalan "E2E "); (4) `npm --prefix web test` (Vitest) tetap hijau.
-- **Verify:** `npm --prefix web exec -- playwright install chromium && E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… npm --prefix web run e2e && npm --prefix web test` · tunnel: `E2E_BASE_URL=https://gymnasyum.akbar3776.me E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… npm --prefix web run e2e`
+- **Deskripsi & kontrak:** Melanjutkan harness T80/T81. Mode lokal: tambah `mock:ai` (port 8001) sebagai `webServer` ketiga. `admin-flow.spec.ts`: tambah langkah Phase 5 — refresh prioritas → badge prioritas tampil di daftar customer & detail jadwal; di editor reminder Buat Draft → draft terisi → sunting → Simpan → Terkirim → Direspons. `responsive.spec.ts`: tambah `/dashboard` bila ada. Jalankan mode remote terhadap `APP_URL` (`scripts/demo.sh` berjalan, layanan AI nyata).
+- **Files:** `web/e2e/admin-flow.spec.ts`, `web/e2e/responsive.spec.ts`, `web/playwright.config.ts`
+- **AC:** (1) seluruh spec hijau di mode lokal (mock AI); (2) hijau terhadap URL tunnel; (3) data uji dibersihkan (tidak tersisa customer/jadwal berawalan "E2E "); (4) `npm --prefix web test` (Vitest) tetap hijau.
+- **Verify:** `npm --prefix web run e2e && npm --prefix web test` · tunnel: `E2E_BASE_URL=https://gymnasyum.akbar3776.me E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… npm --prefix web run e2e`
 
 #### T57 — Skrip cek & kesiapan demo · XS · [Parallel-Safe] · FS + AE
 - **Depends on:** T55
@@ -1245,7 +1262,7 @@ Format: **ID — Judul · Ukuran · Mode · Track (PJ dari PP)**. ID **T70–T77
 | Build produksi gagal | #4, #34 | T55 `scripts/demo.sh`: build web & backend + `db:deploy` sebelum start; tanpa `ADMIN_*` di env produksi |
 | Tidak ada remote/board GitHub | #5 | **T70 baru** (remote, Projects, label, template issue/PR); T13 bergantung padanya |
 | Seed & env | #6, #7, #9, #13 | T28 Sequential, memakai **T73 baru** (fixture), skema env seed terpisah, guard berbasis host; `.env.example` diperbarui tiap task yang menambah variabel; dummy env di `vitest.config` (T71) |
-| Playwright vs Vitest | #8, #30, #49 | T72 `exclude e2e/**`; T56 kredensial E2E wajib + `web/.env.example`, responsif di semua route |
+| Playwright vs Vitest | #8, #30, #49 | T72 `exclude e2e/**`; T80 mode lokal terisolasi (DB `gymnasyum_e2e`, kredensial acak per run) & mode remote berkredensial wajib + `web/.env.example`; T81 responsif di semua route |
 | DB test & Prisma 7 | #10, #11, #23 | D-22 database `gymnasyum_test`; T11 dipecah jadi T11 + **T71 baru**; `prisma.config.ts`; klien generate di-gitignore (D-23); `docker compose up -d --wait`; `migrate dev --name init` |
 | Task melebihi 5 file / file terlewat | #12, #14, #50 | T12 dipecah jadi T12 + **T72 baru**; `HttpError` ditangani handler T09 (T10 tak menyentuh `app.ts`); T45 dipecah jadi T45 + **T76 baru**; `res.locals.admin` (D-26); `app/draft/models.py` (T24) |
 | Dependensi hilang | #15, #16, #17, #44 | Depends T38/T42/T43/T47/T49/T56/T61 dilengkapi; Phase 7 bergantung "Checkpoint Phase 6"; T46 memakai snapshot `features` (tanpa hitungan kedua); Q-ID ditambahkan ke Depends |
@@ -1292,3 +1309,4 @@ Prisma 7 (`prisma.config.ts`, driver adapter, pengaman perintah destruktif untuk
 | v1.6 | 2026-12-06 | Temuan sebelum Phase 3: `gemini-2.5-flash` dipensiunkan 1 Des 2026 → default `GEMINI_MODEL` = `gemini-3.5-flash-lite` (Q-15, T25). HF kini mewajibkan paket berbayar untuk Docker Space → hosting AI dibuka ulang sebagai Q-21 (keputusan biaya manusia; T27 deploy menunggu). Tambah risiko perubahan kebijakan layanan gratis (§10) |
 | v1.7 | 2026-12-06 | Q-21 terjawab: **demo/"produksi" di laptop tim + Cloudflare Tunnel bernama di domain tim** (D-31; cadangan quick tunnel) — HF Docker Space berbayar dan Render meminta kartu kredit. Neon, Render, Vercel, HF tidak dipakai. T27 hanya Dockerfile + verifikasi lokal (hapus `huggingface-hub`); T54 → backend menyajikan `web/dist` + Postgres bind 127.0.0.1; T55 → `scripts/demo.sh` + tunnel bernama (token di `.env` root); T56/T57/T69 memakai URL tunnel; T67 mencatat batas tunnel. Checkpoint Phase 3 menguji container lokal. §1, §3, §5, §6, D-23, D-24, Q-03, Q-12, Q-18, Q-20, §10, §11 diselaraskan |
 | v1.8 | 2026-12-06 | Verifikasi Phase 3: T25 mencatat jebakan timeout `google-genai` 3.7 (`client_args.timeout` diabaikan; deadline server < 10 s ditolak) beserta pola yang benar; T26 jadi M — perbaikan prompt v2 dari temuan rubrik v1 (waktu relatif & salam berbasis jam) + aturan `relative_time` di `check_draft`, `results.csv` yang sudah dinilai di-commit; T27 `CMD exec uvicorn …` agar `docker stop` cepat |
+| v1.9 | 2026-12-06 | Uji manual Checkpoint Phase 4 diganti E2E Playwright otomatis (keputusan tim): T80 harness terisolasi (DB `gymnasyum_e2e`, port 3100/5174, kredensial acak per run, mode remote) & T81 spec alur admin Phase 4 + responsif 3 lebar dengan screenshot, ditambahkan ke Phase 4. T56 menyusut jadi perluasan Phase 5 (mock AI, Buat Draft, prioritas) + run lewat tunnel. Checkpoint Phase 4 memakai hasil E2E + laporan per butir |
