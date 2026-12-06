@@ -1,6 +1,6 @@
 # Implementation Plan — Gymnasyum Smart Reminder & Follow-up (A26-CS302)
 
-> **Status dokumen:** v1.10 · disusun 2026-12-06 (riwayat revisi §12) · sumber: `docs/[Asah 2026] Project Plan - A26-CS302.docx` (selanjutnya **PP**) + `docs/[Asah 2026] Use Case UMKM - Gymnasyum_ Smart Reminder & Follow-up.docx` (selanjutnya **UC**, §2.13).
+> **Status dokumen:** v1.11 · disusun 2026-12-06 (riwayat revisi §12) · sumber: `docs/[Asah 2026] Project Plan - A26-CS302.docx` (selanjutnya **PP**) + `docs/[Asah 2026] Use Case UMKM - Gymnasyum_ Smart Reminder & Follow-up.docx` (selanjutnya **UC**, §2.13).
 > **Pembaca:** eksekutor (Antigravity / agen lain / anggota tim). Dokumen ini *self-contained*: semua kontrak penting dari PP & UC sudah disalin ke sini, jadi `.docx` hanya perlu dibuka untuk konfirmasi.
 > **Checklist eksekusi:** `tasks/todo.md`. **Keputusan terbuka:** §9 (Q-01..Q-21 terjawab/pakai default per v1.7) — jawab "pakai default" bila setuju.
 
@@ -333,7 +333,7 @@ Phase 5  T48(T04,T10) ─ T49(T03,T11,T40) ─ T50 ─┬─ T51(T33,T38)
                                                 ├─ T52(T41) ─ T53(T44)
          T75 ⇐ T18,T28,T49 (label: T23)         
          T82 ⇐ T81,T50,T51,T52,T53 ;  T83(T43)
-Phase 6  T54(T53,T27) ─ T55 ─ T56(T82) ; T57(T55)
+Phase 6  T54(T53,T27) ─ T55 ─ T56(T82) ; T57(T55) ; T84(T83,T76)
 Phase 7  [Checkpoint 6] ─ T58 ─ T59 ; T60(T23) ─ T61(T47,T48,T50) ; T62(T45)
 Phase 8  T63..T69 (T66 ⇐ Checkpoint 7 atau keputusan skip)
 ```
@@ -1096,7 +1096,7 @@ Format: **ID — Judul · Ukuran · Mode · Track (PJ dari PP)**. ID **T70–T77
 #### T56 — E2E lewat URL tunnel (mode remote) · XS · [Sequential] · FS + Semua (review)
 - **Depends on:** T82, T55
 - **Ref:** U-11, U-12, F-1, C-12
-- **Deskripsi & kontrak:** Jalankan seluruh spec dalam mode remote terhadap `APP_URL` saat `scripts/demo.sh` berjalan (layanan AI nyata; `ai-down.spec.ts` otomatis diabaikan di mode remote). Mode remote menulis data uji berawalan "E2E " ke DB demo `gymnasyum` → **jalankan hanya dengan izin manusia**, sebelum seed ulang data demo; kredensial admin dibaca dari env shell dan tidak dicetak; `trace:'off'`. Bila `/dashboard` sudah ada (T61), tambahkan ke `responsive.spec.ts`. Bug yang ditemukan → PR `fix(...)` terpisah.
+- **Deskripsi & kontrak:** Jalankan seluruh spec dalam mode remote terhadap `APP_URL` saat `scripts/demo.sh` berjalan (layanan AI nyata; `ai-down.spec.ts` otomatis diabaikan di mode remote). Mode remote menulis data uji berawalan "E2E " ke DB demo `gymnasyum` → **jalankan hanya dengan izin manusia** (✅ izin diberikan 2026-12-06 untuk satu kali run setelah T55 & T57 hijau), sebelum seed ulang data demo; kredensial admin dibaca dari env shell dan tidak dicetak; `trace:'off'`. Bila `/dashboard` sudah ada (T61), tambahkan ke `responsive.spec.ts`. Bug yang ditemukan → PR `fix(...)` terpisah.
 - **Files:** `web/e2e/responsive.spec.ts` (hanya bila `/dashboard` sudah ada)
 - **AC:** (1) semua spec (kecuali `ai-down`) hijau terhadap URL tunnel; (2) tidak tersisa customer/jadwal berawalan "E2E " di DB demo; (3) kredensial tidak muncul di output/laporan.
 - **Verify:** `E2E_BASE_URL=https://gymnasyum.akbar3776.me E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… npm --prefix web run e2e`
@@ -1108,6 +1108,14 @@ Format: **ID — Judul · Ukuran · Mode · Track (PJ dari PP)**. ID **T70–T77
 - **Files:** `scripts/warmup.sh`, `docs/deploy.md`
 - **AC:** (1) exit 0 bila ketiga cek 200; (2) exit 1 dengan nama cek yang gagal setelah batas waktu; (3) URL dibaca dari env `APP_URL`, tanpa hardcode.
 - **Verify:** `APP_URL=https://gymnasyum.akbar3776.me bash scripts/warmup.sh`
+
+#### T84 — Web: tab Terkirim tanpa batas tanggal & format tanggal di form ubah reminder · S · [Parallel-Safe] · FS
+- **Depends on:** T83, T76
+- **Ref:** C-09, C-11, F-1
+- **Deskripsi & kontrak:** Temuan verifikasi Checkpoint 5. (1) `/reminders` tab "Terkirim": jangan terapkan batas default `from` = awal hari ini WIB (T83) — reminder `SENT` yang belum dicatat Direspons/Tidak Merespons tetap perlu ditindak walau kelasnya sudah lewat, jadi harus terlihat tanpa mencentang "Tampilkan yang sudah lewat"; "Dari tanggal" yang diisi admin tetap dipakai; tab lain tidak berubah. (2) `ReminderEditForm.tsx`: pilihan "Ubah jadwal reminder" masih menampilkan tanggal mentah (`Pilates Dasar — 2026-12-07 07:00 WIB`) → pakai `formatTanggalJam` dari `web/src/lib/format.ts` seperti T83.
+- **Files:** `web/src/pages/RemindersPage.tsx`, `web/src/pages/RemindersPage.test.tsx`, `web/src/components/ReminderEditForm.tsx`, `web/src/components/ReminderEditForm.test.tsx`
+- **AC:** (1) tab Terkirim tanpa "Dari tanggal" → request daftar tanpa `from`; tab lain tetap memakai `from` = awal hari ini WIB; (2) opsi jadwal di form ubah reminder berformat Indonesia; (3) E2E tetap hijau.
+- **Verify:** `npm --prefix web test -- src/pages/RemindersPage.test.tsx src/components/ReminderEditForm.test.tsx && npm --prefix web run e2e`
 
 **Checkpoint Phase 6 (MVP)** — lihat `tasks/todo.md`.
 
@@ -1328,3 +1336,4 @@ Prisma 7 (`prisma.config.ts`, driver adapter, pengaman perintah destruktif untuk
 | v1.8 | 2026-12-06 | Verifikasi Phase 3: T25 mencatat jebakan timeout `google-genai` 3.7 (`client_args.timeout` diabaikan; deadline server < 10 s ditolak) beserta pola yang benar; T26 jadi M — perbaikan prompt v2 dari temuan rubrik v1 (waktu relatif & salam berbasis jam) + aturan `relative_time` di `check_draft`, `results.csv` yang sudah dinilai di-commit; T27 `CMD exec uvicorn …` agar `docker stop` cepat |
 | v1.9 | 2026-12-06 | Uji manual Checkpoint Phase 4 diganti E2E Playwright otomatis (keputusan tim): T80 harness terisolasi (DB `gymnasyum_e2e`, port 3100/5174, kredensial acak per run, mode remote) & T81 spec alur admin Phase 4 + responsif 3 lebar dengan screenshot, ditambahkan ke Phase 4. T56 menyusut jadi perluasan Phase 5 (mock AI, Buat Draft, prioritas) + run lewat tunnel. Checkpoint Phase 4 memakai hasil E2E + laporan per butir |
 | v1.10 | 2026-12-06 | Verifikasi Checkpoint 4 & Phase 5: Checkpoint 4 disetujui (E2E hijau 2× di mesin verifikator, DB `gymnasyum` tidak berubah, responsif dicek ulang dengan data termuat). Catatan T81: `responsive.spec.ts` harus menunggu data termuat (sebelumnya mengecek skeleton). Uji manual Checkpoint Phase 5 diganti E2E otomatis (keputusan tim): T82 baru — mock AI ber-mode kontrol (simulasi AI mati) + mode `E2E_AI=real` dengan ai-service lokal. T83 baru — `/reminders` default jadwal mendatang & tanggal berformat Indonesia. T56 menyusut jadi run mode remote lewat tunnel (dengan izin manusia) |
+| v1.11 | 2026-12-06 | Verifikasi Checkpoint 5 disetujui (E2E mock 2× + ai-service asli 1× hijau di mesin verifikator — draft `GEMINI` tanpa frasa waktu relatif; DB `gymnasyum` tidak berubah; urutan fitur model = `FEATURE_ORDER`, peringatan sklearn "feature names" hanya kosmetik). T84 baru (Phase 6): tab Terkirim di `/reminders` tanpa batas tanggal default & format tanggal di form ubah reminder |
