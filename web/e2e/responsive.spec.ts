@@ -23,19 +23,43 @@ test.describe("responsivitas semua route Phase 4", () => {
     const page = await context.newPage();
     await loginAsAdmin(page);
 
-    const [schedRes, custRes, remRes] = await Promise.all([
-      page.request.get("/api/schedules?from=1970-01-01T00:00:00.000Z&pageSize=1"),
+    const [upcomingSchedRes, custRes, schedRemRes] = await Promise.all([
+      page.request.get("/api/schedules?pageSize=20"),
       page.request.get("/api/customers?pageSize=1"),
-      page.request.get("/api/reminders?pageSize=1"),
+      page.request.get("/api/reminders?status=SCHEDULED&pageSize=1"),
     ]);
 
-    const schedBody = (await schedRes.json()) as { data: Array<{ id: string }> };
+    const upcomingSchedBody = (await upcomingSchedRes.json()) as {
+      data: Array<{ id: string; participantCount?: number }>;
+    };
     const custBody = (await custRes.json()) as { data: Array<{ id: string }> };
-    const remBody = (await remRes.json()) as { data: Array<{ id: string }> };
+    const schedRemBody = (await schedRemRes.json()) as { data: Array<{ id: string }> };
 
-    sampleScheduleId = schedBody.data[0]?.id ?? "";
+    sampleScheduleId =
+      upcomingSchedBody.data.find((s) => (s.participantCount ?? 0) > 0)?.id ??
+      upcomingSchedBody.data[0]?.id ??
+      "";
+    if (!sampleScheduleId) {
+      const allSchedRes = await page.request.get(
+        "/api/schedules?from=1970-01-01T00:00:00.000Z&pageSize=20",
+      );
+      const allSchedBody = (await allSchedRes.json()) as {
+        data: Array<{ id: string; participantCount?: number }>;
+      };
+      sampleScheduleId =
+        allSchedBody.data.find((s) => (s.participantCount ?? 0) > 0)?.id ??
+        allSchedBody.data[0]?.id ??
+        "";
+    }
+
     sampleCustomerId = custBody.data[0]?.id ?? "";
-    sampleReminderId = remBody.data[0]?.id ?? "";
+
+    sampleReminderId = schedRemBody.data[0]?.id ?? "";
+    if (!sampleReminderId) {
+      const anyRemRes = await page.request.get("/api/reminders?pageSize=1");
+      const anyRemBody = (await anyRemRes.json()) as { data: Array<{ id: string }> };
+      sampleReminderId = anyRemBody.data[0]?.id ?? "";
+    }
 
     expect(sampleScheduleId).not.toBe("");
     expect(sampleCustomerId).not.toBe("");
@@ -52,6 +76,7 @@ test.describe("responsivitas semua route Phase 4", () => {
     for (const vp of VIEWPORTS) {
       await unauthPage.setViewportSize({ width: vp.width, height: vp.height });
       await unauthPage.goto("/login");
+      await expect(unauthPage.getByLabel("Email")).toBeVisible();
       await expect(unauthPage.getByRole("button", { name: "Masuk" })).toBeVisible();
       const fits = await unauthPage.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -69,12 +94,65 @@ test.describe("responsivitas semua route Phase 4", () => {
     await loginAsAdmin(page);
 
     const protectedRoutes = [
-      { slug: "schedules", url: "/", readyHeading: "Jadwal Mendatang" },
-      { slug: "schedule-detail", url: `/schedules/${sampleScheduleId}`, readyHeading: "Daftar Peserta" },
-      { slug: "customers", url: "/customers", readyHeading: "Daftar Customer" },
-      { slug: "customer-detail", url: `/customers/${sampleCustomerId}`, readyHeading: "Profil Customer" },
-      { slug: "reminders", url: "/reminders", readyHeading: "Daftar Reminder" },
-      { slug: "reminder-detail", url: `/reminders/${sampleReminderId}`, readyHeading: "Detail Reminder" },
+      {
+        slug: "schedules",
+        url: "/",
+        readyHeading: "Jadwal Mendatang",
+        verifyLoaded: async () => {
+          await expect(page.locator('main a[href^="/schedules/"]').first()).toBeVisible();
+          await expect(page.getByRole("button", { name: "Tambah jadwal" }).first()).toBeVisible();
+        },
+      },
+      {
+        slug: "schedule-detail",
+        url: `/schedules/${sampleScheduleId}`,
+        readyHeading: "Daftar Peserta",
+        verifyLoaded: async () => {
+          await expect(page.locator('main a[href^="/customers/"]').first()).toBeVisible();
+          await expect(page.getByLabel("Cari customer untuk ditambahkan")).toBeVisible();
+          await expect(page.getByRole("button", { name: "Muat ulang prioritas" })).toBeVisible();
+        },
+      },
+      {
+        slug: "customers",
+        url: "/customers",
+        readyHeading: "Daftar Customer",
+        verifyLoaded: async () => {
+          await expect(page.locator("main table tbody tr").first()).toBeVisible();
+          await expect(page.locator('main a[href^="/customers/"]').first()).toBeVisible();
+          await expect(page.getByRole("button", { name: "Tambah customer" }).first()).toBeVisible();
+        },
+      },
+      {
+        slug: "customer-detail",
+        url: `/customers/${sampleCustomerId}`,
+        readyHeading: "Profil Customer",
+        verifyLoaded: async () => {
+          await expect(page.getByRole("heading", { name: "Prioritas Follow-up" })).toBeVisible();
+          await expect(page.getByRole("heading", { name: "Riwayat Reminder" })).toBeVisible();
+          await expect(page.getByRole("link", { name: "Buat reminder follow-up" })).toBeVisible();
+        },
+      },
+      {
+        slug: "reminders",
+        url: "/reminders",
+        readyHeading: "Daftar Reminder",
+        verifyLoaded: async () => {
+          await expect(page.locator('main a[href^="/reminders/"]').first()).toBeVisible();
+          await expect(page.getByRole("button", { name: "Tambah reminder" }).first()).toBeVisible();
+        },
+      },
+      {
+        slug: "reminder-detail",
+        url: `/reminders/${sampleReminderId}`,
+        readyHeading: "Detail Reminder",
+        verifyLoaded: async () => {
+          await expect(page.getByRole("heading", { name: "Draft Pesan" })).toBeVisible();
+          await expect(page.getByLabel("Isi pesan reminder")).toBeVisible();
+          await expect(page.getByRole("button", { name: "Simpan draft" })).toBeVisible();
+          await expect(page.getByRole("button", { name: "Tandai Terkirim" })).toBeVisible();
+        },
+      },
     ] as const;
 
     for (const route of protectedRoutes) {
@@ -82,6 +160,8 @@ test.describe("responsivitas semua route Phase 4", () => {
         await page.setViewportSize({ width: vp.width, height: vp.height });
         await page.goto(route.url);
         await expect(page.getByRole("heading", { name: route.readyHeading })).toBeVisible();
+        await expect(page.locator(".animate-pulse")).toHaveCount(0);
+        await route.verifyLoaded();
         if (vp.width < 768) {
           await expect(page.getByRole("button", { name: "Menu" })).toBeVisible();
         } else {

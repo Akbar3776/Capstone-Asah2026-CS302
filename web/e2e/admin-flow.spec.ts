@@ -179,9 +179,10 @@ test.describe.serial("alur admin Phase 4", () => {
     const scheduledId = ((await listRem.json()) as { data: Array<{ id: string }> }).data[0]?.id ?? "";
     expect(scheduledId).not.toBe("");
 
-    await page.request.put(`/api/reminders/${scheduledId}/draft`, {
+    const putDraftRes = await page.request.put(`/api/reminders/${scheduledId}/draft`, {
       data: { content: `Halo ${customerAName}, sesi awal jam 07.00.`, source: "MANUAL" },
     });
+    expect(putDraftRes.status()).toBe(200);
 
     await page.goto("/");
     await page.getByRole("button", { name: `Ubah ${scheduleTitle}` }).click();
@@ -216,12 +217,17 @@ test.describe.serial("alur admin Phase 4", () => {
     const created = await page.request.post("/api/reminders", {
       data: { customerId: custBId, scheduleId, type: "REMINDER" },
     });
+    expect(created.status()).toBe(201);
     const remId = ((await created.json()) as { reminder: { id: string } }).reminder.id;
 
     await page.goto(`/reminders/${remId}`);
     await page.getByLabel("Ubah tipe reminder").selectOption("FOLLOW_UP");
     await page.getByRole("button", { name: "Simpan perubahan reminder" }).click();
     await expect(page.getByText("Perubahan reminder tersimpan.")).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByLabel("Ubah tipe reminder")).toHaveValue("FOLLOW_UP");
+    await expect(page.getByText("Follow-up").first()).toBeVisible();
   });
 
   test("customer: nama kosong & telepon berhuruf ditolak", async ({ page }) => {
