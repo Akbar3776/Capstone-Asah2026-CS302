@@ -132,6 +132,6 @@ test.describe.serial("simulasi AI mati (mock down)", () => {
     await textarea.fill(manualText);
     await page.getByRole("button", { name: "Simpan draft" }).click();
     await expect(page.getByText("Tersimpan")).toBeVisible();
-    await expect(page.getByText("Manual")).toBeVisible();
+    await expect(page.getByText("Manual", { exact: true })).toBeVisible();
   });
 });
