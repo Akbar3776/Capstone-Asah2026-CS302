@@ -7,6 +7,7 @@ const NAV_ITEMS = [
   { to: "/", label: "Jadwal", end: true },
   { to: "/customers", label: "Customer", end: false },
   { to: "/reminders", label: "Reminder", end: false },
+  { to: "/dashboard", label: "Dashboard", end: false },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
