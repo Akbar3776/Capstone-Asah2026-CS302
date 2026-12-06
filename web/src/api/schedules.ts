@@ -1,7 +1,30 @@
 import { apiFetch } from "../lib/api.ts";
-import type { PaginationMeta } from "./customers.ts";
+import type { PaginationMeta, PrioritySummary, Segment } from "./customers.ts";
 
 export type SessionType = "GROUP_CLASS" | "PRIVATE";
+export type AttendanceStatus = "BOOKED" | "ATTENDED" | "NO_SHOW" | "CANCELLED";
+
+export interface ScheduleParticipant {
+  bookingId: string;
+  attendance: AttendanceStatus;
+  customer: {
+    id: string;
+    name: string;
+    phone: string;
+    segment: Segment;
+  };
+  priority: PrioritySummary | null;
+  reminders: Array<{
+    id: string;
+    type: string;
+    status: string;
+  }>;
+}
+
+export interface ScheduleDetailResponse {
+  schedule: ScheduleRecord;
+  participants: ScheduleParticipant[];
+}
 
 export interface ScheduleRecord {
   id: string;
@@ -67,4 +90,37 @@ export function deleteSchedule(id: string): Promise<void> {
   return apiFetch<void>(`/api/schedules/${id}`, {
     method: "DELETE",
   });
+}
+
+export function getScheduleDetail(id: string): Promise<ScheduleDetailResponse> {
+  return apiFetch<ScheduleDetailResponse>(`/api/schedules/${id}`);
+}
+
+export function addScheduleParticipant(
+  scheduleId: string,
+  customerId: string,
+): Promise<{ booking: { id: string } }> {
+  return apiFetch<{ booking: { id: string } }>(`/api/schedules/${scheduleId}/participants`, {
+    method: "POST",
+    body: JSON.stringify({ customerId }),
+  });
+}
+
+export function removeScheduleParticipant(scheduleId: string, customerId: string): Promise<void> {
+  return apiFetch<void>(`/api/schedules/${scheduleId}/participants/${customerId}`, {
+    method: "DELETE",
+  });
+}
+
+export function updateBookingAttendance(
+  bookingId: string,
+  attendance: AttendanceStatus,
+): Promise<{ booking: { id: string; attendance: AttendanceStatus } }> {
+  return apiFetch<{ booking: { id: string; attendance: AttendanceStatus } }>(
+    `/api/bookings/${bookingId}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ attendance }),
+    },
+  );
 }
