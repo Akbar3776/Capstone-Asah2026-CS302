@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 PriorityLabel = Literal["LOW", "MEDIUM", "HIGH"]
+FactorDirection = Literal["up", "down"]
 
 PRIORITY_LABELS: tuple[PriorityLabel, ...] = ("LOW", "MEDIUM", "HIGH")
 
@@ -44,12 +45,21 @@ class PredictRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     customers: list[CustomerFeatures] = Field(min_length=1, max_length=500)
+    explain: bool = False
+
+
+class TopFactor(BaseModel):
+    feature: str
+    value: int | float
+    direction: FactorDirection
+    text: str
 
 
 class PredictionItem(BaseModel):
     customer_id: str
     label: PriorityLabel
     probabilities: dict[PriorityLabel, float]
+    top_factors: list[TopFactor] | None = None
 
 
 class PredictResponse(BaseModel):
