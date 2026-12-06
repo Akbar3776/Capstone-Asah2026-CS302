@@ -1,11 +1,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../auth/AuthProvider.tsx";
 import * as apiModule from "../lib/api.ts";
 import { SchedulesPage } from "./SchedulesPage.tsx";
+
+function LocationEcho() {
+  const loc = useLocation();
+  return <div data-testid="location-search">{loc.search}</div>;
+}
 
 function renderSchedulesPage(initialEntry = "/") {
   const client = new QueryClient({
@@ -15,6 +20,7 @@ function renderSchedulesPage(initialEntry = "/") {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[initialEntry]}>
         <AuthProvider>
+          <LocationEcho />
           <Routes>
             <Route path="/" element={<SchedulesPage />} />
             <Route path="/schedules/:id" element={<div>Detail Jadwal</div>} />
@@ -172,5 +178,85 @@ describe("SchedulesPage & ScheduleForm", () => {
         expect.objectContaining({ method: "DELETE" }),
       );
     });
+  });
+
+  it("paginates schedules, filters by Mulai tanggal (overriding showPast), resets page on filter change, and clamps out-of-range page", async () => {
+    const user = userEvent.setup();
+    const makeSchedule = (id: string, className: string, date: string) => ({
+      id,
+      className,
+      sessionType: "GROUP_CLASS",
+      date,
+      time: "07:00",
+      startsAt: `${date}T00:00:00.000Z`,
+      durationMinutes: 60,
+      coachName: "Coach Sari",
+      location: "Studio A",
+      capacity: 15,
+      participantCount: 2,
+    });
+
+    const apiMock = vi.spyOn(apiModule, "apiFetch").mockImplementation((path: string) => {
+      if (path === "/api/auth/me") {
+        return Promise.resolve({
+          admin: { id: "a1", email: "admin@gym.local", name: "Admin" },
+        });
+      }
+      if (path.includes("page=2")) {
+        return Promise.resolve({
+          data: [makeSchedule("s2", "Pilates Halaman 2", "2026-12-09")],
+          pagination: { page: 2, pageSize: 20, totalItems: 25, totalPages: 2 },
+        });
+      }
+      if (path.includes("from=2026-06-01")) {
+        return Promise.resolve({
+          data: [makeSchedule("s-past", "Zumba Juni", "2026-06-01")],
+          pagination: { page: 1, pageSize: 20, totalItems: 1, totalPages: 1 },
+        });
+      }
+      if (path.includes("page=9")) {
+        return Promise.resolve({
+          data: [],
+          pagination: { page: 9, pageSize: 20, totalItems: 25, totalPages: 2 },
+        });
+      }
+      return Promise.resolve({
+        data: [makeSchedule("s1", "Senam Pagi", "2026-12-08")],
+        pagination: { page: 1, pageSize: 20, totalItems: 25, totalPages: 2 },
+      });
+    });
+
+    renderSchedulesPage("/?page=9");
+
+    await waitFor(() => {
+      expect(screen.getByTestId("location-search").textContent).toBe("?page=2");
+    });
+    expect(await screen.findByText("Pilates Halaman 2")).toBeInTheDocument();
+    expect(screen.getByText("Halaman 2 dari 2 (25 jadwal)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Berikutnya" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Sebelumnya" }));
+    expect(await screen.findByText("Senam Pagi")).toBeInTheDocument();
+    expect(screen.getByText("Halaman 1 dari 2 (25 jadwal)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sebelumnya" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Berikutnya" }));
+    expect(await screen.findByText("Pilates Halaman 2")).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Tampilkan yang sudah lewat"));
+    await waitFor(() => {
+      expect(screen.getByTestId("location-search").textContent).not.toContain("page=2");
+    });
+
+    await user.click(screen.getByRole("button", { name: "Berikutnya" }));
+    expect(await screen.findByText("Pilates Halaman 2")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Mulai tanggal"), "2026-06-01");
+    expect(await screen.findByText("Zumba Juni")).toBeInTheDocument();
+    expect(screen.getByTestId("location-search").textContent).toContain("fromDate=2026-06-01");
+    expect(screen.getByTestId("location-search").textContent).not.toContain("page=2");
+    expect(apiMock).toHaveBeenCalledWith(
+      expect.stringContaining(encodeURIComponent("2026-06-01T00:00:00.000+07:00")),
+    );
   });
 });
