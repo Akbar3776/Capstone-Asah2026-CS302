@@ -1,8 +1,18 @@
+import cookieParser from "cookie-parser";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
+import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
+import type { PrismaClient } from "../generated/prisma/client.js";
+import { loadEnv, type Env } from "./config/env.js";
+import { getPrisma } from "./db/prisma.js";
+import { HttpError } from "./lib/validate.js";
+import { createRequireAuth } from "./middleware/require-auth.js";
+import { createProtectedAuthRouter, createPublicAuthRouter } from "./modules/auth/auth.routes.js";
 
 export interface AppOptions {
-  configureRoutes?: (app: Express) => void;
+  prisma?: PrismaClient;
+  env?: Env;
+  configureRoutes?: (app: Express, deps?: { prisma: PrismaClient; env: Env }) => void;
 }
 
 interface HttpLikeError {
@@ -43,14 +53,43 @@ function isPayloadTooLargeError(err: unknown): boolean {
 export function createApp(options?: AppOptions): Express {
   const app = express();
 
+  const shouldWireRuntime =
+    options?.prisma !== undefined || (options === undefined && process.env.NODE_ENV !== "test");
+  const resolvedEnv = shouldWireRuntime ? (options?.env ?? loadEnv()) : options?.env;
+  const resolvedPrisma = shouldWireRuntime ? (options?.prisma ?? getPrisma()) : undefined;
+
+  if (resolvedEnv !== undefined) {
+    app.set("trust proxy", resolvedEnv.TRUST_PROXY_HOPS);
+  }
+
   app.use(helmet());
   app.use(express.json({ limit: "100kb" }));
+  app.use(cookieParser());
 
   app.get("/api/health", (_req: Request, res: Response) => {
     res.json({ status: "ok" });
   });
 
-  options?.configureRoutes?.(app);
+  if (resolvedPrisma !== undefined && resolvedEnv !== undefined) {
+    const apiLimiter = rateLimit({
+      windowMs: 60 * 1000,
+      max: 300,
+      standardHeaders: "draft-8",
+      legacyHeaders: false,
+      handler: (_req, _res, next) => {
+        next(new HttpError(429, "RATE_LIMITED", "Terlalu banyak permintaan. Coba lagi nanti."));
+      },
+    });
+
+    app.use("/api", apiLimiter);
+    app.use("/api/auth", createPublicAuthRouter(resolvedPrisma, resolvedEnv));
+    app.use("/api", createRequireAuth(resolvedPrisma, resolvedEnv));
+    app.use("/api/auth", createProtectedAuthRouter(resolvedEnv));
+
+    options?.configureRoutes?.(app, { prisma: resolvedPrisma, env: resolvedEnv });
+  } else {
+    options?.configureRoutes?.(app);
+  }
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json({
