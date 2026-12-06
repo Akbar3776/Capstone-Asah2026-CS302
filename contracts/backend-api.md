@@ -367,4 +367,35 @@ Query parameter standar untuk daftar: `?page=1&pageSize=20` (`page >= 1`, `pageS
 
 #### `GET /api/dashboard/summary` (Tambahan — Phase 7)
 - Query: `weeks?` (`1..26`, default `8`).
-- Response `200`: `{"remindersByStatus": {...}, "priorityDistribution": {...}, "weeklyResponseRate": [...]}`.
+- Minggu dihitung mulai Senin WIB (`Asia/Jakarta`) berdasarkan `closed_at` reminder berstatus `RESPONDED` atau `NO_RESPONSE`. Jika `responded + noResponse == 0`, `rate` bernilai `null`.
+- Response `200`:
+  ```json
+  {
+    "remindersByStatus": {
+      "SCHEDULED": 12,
+      "SENT": 4,
+      "RESPONDED": 18,
+      "NO_RESPONSE": 6
+    },
+    "priorityDistribution": {
+      "HIGH": 150,
+      "MEDIUM": 260,
+      "LOW": 190,
+      "NONE": 0
+    },
+    "weeklyResponseRate": [
+      {
+        "weekStart": "2026-11-30",
+        "responded": 10,
+        "noResponse": 5,
+        "rate": 0.6667
+      },
+      {
+        "weekStart": "2026-12-07",
+        "responded": 0,
+        "noResponse": 0,
+        "rate": null
+      }
+    ]
+  }
+  ```
