@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth/AuthProvider.tsx";
+import { AppShell } from "./components/AppShell.tsx";
+import { EmptyState } from "./components/ui.tsx";
 import { LoginPage } from "./pages/LoginPage.tsx";
 
 function RequireAuth() {
@@ -29,14 +31,15 @@ function RequireAuth() {
 
 function SchedulesPlaceholder() {
   return (
-    <main className="min-h-screen bg-surface p-6 text-text">
-      <div className="mx-auto max-w-5xl">
-        <h1 className="text-2xl font-bold text-primary">
-          Gymnasyum Smart Reminder &amp; Follow-up
-        </h1>
-        <p className="mt-2 text-sm text-muted">Jadwal Mendatang</p>
+    <AppShell>
+      <div className="space-y-4">
+        <h1 className="text-2xl font-bold text-text">Jadwal Mendatang</h1>
+        <EmptyState
+          title="Belum ada jadwal mendatang"
+          description="Jadwal sesi dan peserta akan tampil di halaman ini."
+        />
       </div>
-    </main>
+    </AppShell>
   );
 }
 
