@@ -23,6 +23,7 @@ import {
   Skeleton,
 } from "../components/ui.tsx";
 import { ApiError } from "../lib/api.ts";
+import { formatTanggalJam, toDateKeyWib } from "../lib/format.ts";
 
 const STATUS_TABS: Array<{ value: ReminderStatus | ""; label: string }> = [
   { value: "", label: "Semua" },
@@ -171,7 +172,7 @@ function CreateReminderDialog({ open, initialCustomerId, onClose }: CreateRemind
               <option value="">Pilih jadwal mendatang...</option>
               {(schedulesQuery.data?.data ?? []).map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.className} — {s.date} {s.time} WIB
+                  {s.className} — {formatTanggalJam(s.startsAt)}
                 </option>
               ))}
             </select>
@@ -216,6 +217,7 @@ export function RemindersPage() {
   const initialCustomerId = searchParams.get("customerId") ?? "";
 
   const [createOpen, setCreateOpen] = useState(searchParams.get("new") === "1");
+  const [showPast, setShowPast] = useState(false);
   const [deletingReminder, setDeletingReminder] = useState<ReminderListItem | null>(null);
 
   function updateParam(key: string, value: string) {
@@ -231,13 +233,19 @@ export function RemindersPage() {
     setSearchParams(next);
   }
 
+  const effectiveFrom = fromDate
+    ? `${fromDate}T00:00:00.000+07:00`
+    : showPast
+      ? undefined
+      : `${toDateKeyWib(new Date())}T00:00:00.000+07:00`;
+
   const query = useQuery({
-    queryKey: ["reminders", { status, type, fromDate, toDate, page }],
+    queryKey: ["reminders", { status, type, fromDate, toDate, showPast, page }],
     queryFn: () =>
       listReminders({
         status: status || undefined,
         type: type || undefined,
-        from: fromDate ? `${fromDate}T00:00:00.000+07:00` : undefined,
+        from: effectiveFrom,
         to: toDate ? `${toDate}T23:59:59.999+07:00` : undefined,
         page,
       }),
@@ -290,7 +298,7 @@ export function RemindersPage() {
           })}
         </div>
 
-        <div className="grid gap-3 rounded-xl border border-border bg-white p-4 sm:grid-cols-3">
+        <div className="grid gap-3 rounded-xl border border-border bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label htmlFor="filter-reminder-type" className="block text-xs font-medium text-muted">
               Tipe reminder
@@ -331,6 +339,25 @@ export function RemindersPage() {
               onChange={(e) => updateParam("toDate", e.target.value)}
               className="mt-1 block w-full rounded-lg border border-border px-3 py-2 text-sm text-text"
             />
+          </div>
+
+          <div className="flex items-end">
+            <label className="inline-flex w-full cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-text">
+              <input
+                type="checkbox"
+                checked={showPast}
+                onChange={(e) => {
+                  setShowPast(e.target.checked);
+                  if (searchParams.has("page")) {
+                    const next = new URLSearchParams(searchParams);
+                    next.delete("page");
+                    setSearchParams(next);
+                  }
+                }}
+                className="h-4 w-4 rounded border-border"
+              />
+              <span>Tampilkan yang sudah lewat</span>
+            </label>
           </div>
         </div>
 
@@ -382,7 +409,8 @@ export function RemindersPage() {
                     ) : null}
                   </div>
                   <p className="text-xs text-muted">
-                    {item.schedule.className} · {item.schedule.date} {item.schedule.time} WIB ·{" "}
+                    {item.schedule.className} ·{" "}
+                    {formatTanggalJam(`${item.schedule.date}T${item.schedule.time}:00+07:00`)} ·{" "}
                     {item.hasDraft ? "Draft tersedia" : "Belum ada draft"}
                   </p>
                 </div>
