@@ -8,6 +8,7 @@ import { getPrisma } from "./db/prisma.js";
 import { HttpError } from "./lib/validate.js";
 import { createRequireAuth } from "./middleware/require-auth.js";
 import { createProtectedAuthRouter, createPublicAuthRouter } from "./modules/auth/auth.routes.js";
+import { createCustomersRouter } from "./modules/customers/customers.routes.js";
 
 export interface AppOptions {
   prisma?: PrismaClient;
@@ -85,6 +86,7 @@ export function createApp(options?: AppOptions): Express {
     app.use("/api/auth", createPublicAuthRouter(resolvedPrisma, resolvedEnv));
     app.use("/api", createRequireAuth(resolvedPrisma, resolvedEnv));
     app.use("/api/auth", createProtectedAuthRouter(resolvedEnv));
+    app.use("/api/customers", createCustomersRouter(resolvedPrisma));
 
     options?.configureRoutes?.(app, { prisma: resolvedPrisma, env: resolvedEnv });
   } else {
