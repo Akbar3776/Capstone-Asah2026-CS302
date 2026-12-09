@@ -75,7 +75,11 @@ def _build_candidate_specs(seed: int) -> list[tuple[str, dict[str, object], bool
     return specs
 
 
-def _make_pipeline(name: str, params: dict[str, object]) -> Pipeline:
+def _make_pipeline(
+    name: str,
+    params: dict[str, object],
+    class_weight: str | None = "balanced",
+) -> Pipeline:
     seed = _as_int(params["seed"])
     if name == "logistic_regression":
         return Pipeline(
@@ -86,7 +90,7 @@ def _make_pipeline(name: str, params: dict[str, object]) -> Pipeline:
                     LogisticRegression(
                         C=_as_float(params["C"]),
                         max_iter=1000,
-                        class_weight="balanced",
+                        class_weight=class_weight,
                         random_state=seed,
                     ),
                 ),
@@ -103,7 +107,7 @@ def _make_pipeline(name: str, params: dict[str, object]) -> Pipeline:
                         n_estimators=_as_int(params["n_estimators"]),
                         max_depth=max_depth,
                         min_samples_leaf=_as_int(params["min_samples_leaf"]),
-                        class_weight="balanced",
+                        class_weight=class_weight,
                         random_state=seed,
                         n_jobs=1,
                     ),
@@ -137,11 +141,12 @@ def _cv_f1_macro(
     y_arr: np.ndarray,
     groups: pd.Series,
     seed: int,
+    class_weight: str | None = "balanced",
 ) -> float:
     splitter = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=seed)
     scores: list[float] = []
     for tr_idx, va_idx in splitter.split(x_df, y_arr, groups):
-        pipe = _make_pipeline(name, params)
+        pipe = _make_pipeline(name, params, class_weight=class_weight)
         x_tr, y_tr = x_df.iloc[tr_idx], y_arr[tr_idx]
         x_va, y_va = x_df.iloc[va_idx], y_arr[va_idx]
         if use_sample_weight:
