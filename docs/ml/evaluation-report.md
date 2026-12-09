@@ -64,3 +64,43 @@ Total kesalahan pada test set adalah **73 dari 329 baris (`22.19%`)**, dengan ti
 1. **Data synthetic:** meskipun dilengkapi *noise* dan *drift* bulanan (`5%`/bulan), distribusi masih merepresentasikan asumsi generator dan perlu divalidasi ulang apabila data historis Rezerv/WhatsApp nyata tersedia.
 2. **Fitur tanpa konteks eksternal & saldo paket:** faktor eksternal (hari libur, kondisi cuaca, perubahan jadwal pribadi) dan saldo `remaining_sessions` tidak tersedia sebagai fitur historis per *cutoff* (`D-25`).
 3. **Output bersifat rekomendasi (`X-6`):** label prioritas digunakan sebagai alat bantu pengurutan follow-up admin, bukan keputusan otomatis tanpa tinjauan manusia.
+
+---
+
+## 6. Pengaruh Penanganan Imbalance, Tuning & Feature Engineering
+
+Eksperimen di bawah dijalankan oleh `python -m ml.experiments` (`ml/artifacts/experiments.json`) pada dataset terproses (`train = 1.316` baris, `test = 329` baris) menggunakan CV 5-fold `StratifiedGroupKFold` berbasis `customer_id` (`seed = 42`), tanpa mengubah model terpilih `random_forest-v1.0.0`. Pada set train, distribusi kelas adalah `LOW = 380` (`28.8754%`), `MEDIUM = 579` (`43.9970%`), dan `HIGH = 357` (`27.1277%`) dengan `imbalance_ratio = 1.6218` (ketidakseimbangan ringan).
+
+### 6.1 Pengaruh Penanganan Ketidakseimbangan Kelas (`imbalance`)
+
+| Model | Penanganan Imbalance | CV F1-macro | Test F1-macro | Recall `LOW` | Recall `MEDIUM` | Recall `HIGH` |
+|---|---|---:|---:|---:|---:|---:|
+| `random_forest` (best params) | `class_weight="balanced"` | `0.7902` | `0.7824` | `0.9263` | `0.6966` | `0.7528` |
+| `random_forest` (best params) | `class_weight=None` | `0.7936` | `0.7792` | `0.9158` | `0.7103` | `0.7303` |
+| `xgboost` (best params) | `sample_weight="balanced"` | `0.7875` | `0.7790` | `0.9158` | `0.7034` | `0.7416` |
+| `xgboost` (best params) | Tanpa `sample_weight` | `0.7833` | `0.7636` | `0.8947` | `0.7034` | `0.7079` |
+
+Karena rasio ketidakseimbangan hanya `1.6218`, dampak pembobotan kelas relatif kecil dan berbeda arah antar keluarga model pada CV train: pada `random_forest`, `class_weight="balanced"` justru mencatat CV F1-macro sedikit lebih rendah (`0.7902` vs `0.7936`, selisih `-0.0034`), sedangkan pada `xgboost`, `sample_weight` seimbang meningkatkan CV F1-macro sebesar `+0.0042` (`0.7875` vs `0.7833`). Sebagai catatan observasi pada data uji (`n = 329`), kedua model dengan pembobotan seimbang tetap mencatat recall kelas `HIGH` lebih tinggi (`0.7528` vs `0.7303` pada RF; `0.7416` vs `0.7079` pada XGBoost) serta `test_f1_macro` sedikit lebih tinggi.
+
+### 6.2 Pengaruh Tuning Hyperparameter (`tuning`)
+
+| Keluarga Model | Ukuran Grid | Parameter Default | Parameter Terbaik (`metrics.json`) | Default CV F1-macro | Tuned CV F1-macro | Delta CV |
+|---|---:|---|---|---:|---:|---:|
+| `logistic_regression` | `3` | `C=1.0` | `C=0.1` | `0.7780` | `0.7832` | `+0.0052` |
+| `random_forest` | `12` | `n_estimators=100, max_depth=None, min_samples_leaf=1` | `n_estimators=100, max_depth=6, min_samples_leaf=5` | `0.7756` | `0.7902` | `+0.0146` |
+| `xgboost` | `8` | `n_estimators=100, max_depth=6, learning_rate=0.3` | `n_estimators=100, max_depth=3, learning_rate=0.1` | `0.7493` | `0.7875` | `+0.0382` |
+
+Grid search meningkatkan CV F1-macro seluruh keluarga model secara konsisten. Peningkatan terbesar terjadi pada `xgboost` (`+0.0382`, menaikkan CV dari `0.7493` menjadi `0.7875`) dengan membatasi kedalaman pohon (`max_depth=3`) dan menurunkan `learning_rate` (`0.1`), diikuti `random_forest` (`+0.0146`) lewat pembatasan `max_depth=6` dan `min_samples_leaf=5` untuk mengurangi overfitting. Pada `logistic_regression`, regularisasi lebih kuat (`C=0.1`) memberi kenaikan tipis (`+0.0052`).
+
+### 6.3 Pengaruh Feature Engineering / Ablasi Kelompok Fitur (`feature_ablation`)
+
+Acuan 9 fitur lengkap (`random_forest` best params, `class_weight="balanced"`): CV F1-macro = `0.7902`, Test F1-macro = `0.7824`.
+
+| Kelompok Fitur yang Dihapus | Fitur yang Dihapus | Sisa Fitur | CV F1-macro | Test F1-macro | Delta CV |
+|---|---|---:|---:|---:|---:|
+| `recency_frequency` | `days_since_last_visit`, `visits_30d`, `visits_90d` | `6` | `0.7746` | `0.7627` | `-0.0156` |
+| `reminder_engagement` | `reminders_sent_90d`, `response_rate_90d`, `consecutive_no_response` | `6` | `0.7798` | `0.7729` | `-0.0104` |
+| `reliability` | `no_show_rate_90d`, `cancel_rate_90d` | `7` | `0.7882` | `0.7917` | `-0.0020` |
+| `tenure` | `tenure_days` | `8` | `0.7890` | `0.7856` | `-0.0012` |
+
+Penghapusan kelompok fitur mana pun menurunkan CV F1-macro terhadap set 9 fitur lengkap, dengan penurunan terbesar saat membuang `recency_frequency` (`-0.0156`) dan `reminder_engagement` (`-0.0104`). Sebaliknya, penghapusan `reliability` (`-0.0020`) maupun `tenure` (`-0.0012`) hanya memberi efek negatif sangat kecil pada CV, dan pada data uji tunggal (`n = 329`) test F1-macro justru tercatat sedikit lebih tinggi (`0.7917` dan `0.7856`), sehingga sinyal utama model memang bertumpu pada frekuensi kunjungan terkini dan respons reminder.
