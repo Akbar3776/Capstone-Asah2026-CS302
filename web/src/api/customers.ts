@@ -170,6 +170,62 @@ export interface CustomerDetailResponse {
   }>;
 }
 
+export interface CustomerImportRowError {
+  line: number;
+  field: string;
+  message: string;
+}
+
+export class CustomerImportError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly rows: CustomerImportRowError[];
+
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    rows: CustomerImportRowError[] = [],
+  ) {
+    super(message);
+    this.name = "CustomerImportError";
+    this.status = status;
+    this.code = code;
+    this.rows = rows;
+  }
+}
+
+export async function importCustomersCsv(csv: string): Promise<{ created: number }> {
+  const res = await fetch("/api/customers/import", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify({ csv }),
+  });
+
+  const parsed = (await res.json().catch(() => undefined)) as
+    | {
+        created?: number;
+        error?: {
+          code?: string;
+          message?: string;
+          details?: { rows?: CustomerImportRowError[] };
+        };
+      }
+    | undefined;
+
+  if (!res.ok) {
+    throw new CustomerImportError(
+      res.status,
+      parsed?.error?.code ?? "HTTP_ERROR",
+      parsed?.error?.message ?? `Impor CSV gagal (${res.status}).`,
+      parsed?.error?.details?.rows ?? [],
+    );
+  }
+
+  return { created: parsed?.created ?? 0 };
+}
+
 export function getCustomerDetail(id: string): Promise<CustomerDetailResponse> {
   return apiFetch<CustomerDetailResponse>(`/api/customers/${id}`);
 }

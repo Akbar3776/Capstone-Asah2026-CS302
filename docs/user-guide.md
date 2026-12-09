@@ -46,7 +46,8 @@ Panduan langkah demi langkah untuk admin Gymnasyum menjalankan alur kerja harian
    - Catatan di halaman menegaskan: *"Prioritas adalah rekomendasi model, bukan keputusan final."*
    - Jika layanan AI sedang tidak tersedia, sistem menampilkan banner peringatan dan tetap menampilkan label prioritas terakhir yang tersimpan.
 2. Gunakan kotak **Cari nama atau telepon**, **Filter prioritas** (`Tinggi`, `Sedang`, `Rendah`, `Belum ada prediksi`), **Filter segmen** (`Lansia`, `Ibu`, `Menengah Atas`, `Umum`), **Urutkan berdasarkan**, serta centang **Perlu follow-up** untuk menyaring customer yang reminder terakhirnya berstatus **Tidak Merespons**.
-3. Gunakan tombol **Tambah customer**, **Ubah**, atau **Hapus** untuk mengelola data customer (nomor telepon dinormalisasi ke awalan `62...`).
+3. Gunakan tombol **Tambah customer**, **Impor CSV**, **Ubah**, atau **Hapus** untuk mengelola data customer (nomor telepon dinormalisasi ke awalan `62...`).
+   - Untuk impor massal lewat **Impor CSV**: klik **Unduh contoh** untuk melihat template kolom (`name,phone,segment,remaining_sessions,joined_at`), pilih file `.csv` (maksimal 500 baris), lalu klik **Impor**. Jika ada kesalahan format atau nomor telepon duplikat, daftar error per baris ditampilkan dan tidak ada data yang tersimpan. Customer yang berhasil diimpor berstatus prioritas **Belum ada** hingga admin menekan **Muat ulang prioritas**.
 4. Klik nama customer untuk membuka **Detail Customer** (`/customers/:id`):
    - Lihat **Profil Customer**, **Prioritas Follow-up** (probabilitas Tinggi/Sedang/Rendah, ringkasan fitur histori, **Faktor alasan prioritas** dalam 2–3 poin Bahasa Indonesia, serta catatan *"Ini rekomendasi, bukan keputusan otomatis."*), **Jadwal Mendatang**, **Histori Kehadiran**, dan **Riwayat Reminder**.
    - Klik **Buat reminder follow-up** untuk langsung membuka dialog pembuatan reminder dengan customer tersebut sudah terpilih (berlaku untuk seluruh customer, tidak terbatas 100 teratas).
