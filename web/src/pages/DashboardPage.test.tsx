@@ -1,22 +1,35 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../auth/AuthProvider.tsx";
 import * as apiModule from "../lib/api.ts";
 import { DashboardPage } from "./DashboardPage.tsx";
 
-function renderDashboard() {
+function LocationSearchProbe() {
+  const location = useLocation();
+  return <span data-testid="location-search">{location.search}</span>;
+}
+
+function renderDashboard(initialEntry = "/dashboard") {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/dashboard"]}>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <AuthProvider>
           <Routes>
-            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route
+              path="/dashboard"
+              element={
+                <>
+                  <LocationSearchProbe />
+                  <DashboardPage />
+                </>
+              }
+            />
           </Routes>
         </AuthProvider>
       </MemoryRouter>
@@ -51,6 +64,7 @@ describe("DashboardPage", () => {
             LOW: 20,
             NONE: 5,
           },
+          needsFollowUp: 7,
           weeklyResponseRate: [
             { weekStart: "2026-11-23", responded: 0, noResponse: 0, rate: null },
             { weekStart: "2026-11-30", responded: 12, noResponse: 4, rate: 0.75 },
@@ -113,6 +127,7 @@ describe("DashboardPage", () => {
         return Promise.resolve({
           remindersByStatus: { SCHEDULED: 1, SENT: 0, RESPONDED: 0, NO_RESPONSE: 0 },
           priorityDistribution: { HIGH: 0, MEDIUM: 0, LOW: 0, NONE: 0 },
+          needsFollowUp: 0,
           weeklyResponseRate: [{ weekStart: "2026-11-30", responded: 0, noResponse: 0, rate: null }],
         });
       }
@@ -125,5 +140,55 @@ describe("DashboardPage", () => {
     shouldFail = false;
     await user.click(screen.getByRole("button", { name: /Coba lagi/i }));
     expect(await screen.findByRole("heading", { name: "Ringkasan Status Reminder" })).toBeInTheDocument();
+  });
+
+  it("filters dashboard by segment, syncs URL query, and links Perlu follow-up card to filtered customers", async () => {
+    const user = userEvent.setup();
+    const apiMock = vi.spyOn(apiModule, "apiFetch").mockImplementation((path: string) => {
+      if (path === "/api/auth/me") {
+        return Promise.resolve({
+          admin: { id: "a1", email: "admin@gym.local", name: "Admin" },
+        });
+      }
+      if (path.startsWith("/api/dashboard/summary")) {
+        const isLansia = path.includes("segment=LANSIA");
+        return Promise.resolve({
+          remindersByStatus: {
+            SCHEDULED: isLansia ? 3 : 10,
+            SENT: isLansia ? 1 : 4,
+            RESPONDED: isLansia ? 5 : 15,
+            NO_RESPONSE: isLansia ? 2 : 6,
+          },
+          priorityDistribution: {
+            HIGH: isLansia ? 4 : 20,
+            MEDIUM: isLansia ? 5 : 30,
+            LOW: isLansia ? 2 : 10,
+            NONE: isLansia ? 1 : 5,
+          },
+          needsFollowUp: isLansia ? 2 : 7,
+          weeklyResponseRate: [
+            { weekStart: "2026-11-30", responded: isLansia ? 5 : 15, noResponse: isLansia ? 2 : 6, rate: 0.7143 },
+          ],
+        });
+      }
+      return Promise.reject(new Error(`Unexpected ${path}`));
+    });
+
+    renderDashboard();
+
+    const followUpLink = await screen.findByRole("link", { name: /Perlu follow-up/i });
+    expect(within(followUpLink).getByText("7")).toBeInTheDocument();
+    expect(followUpLink).toHaveAttribute("href", "/customers?needsFollowUp=true");
+
+    await user.selectOptions(screen.getByLabelText("Segmen"), "LANSIA");
+
+    await waitFor(() => {
+      expect(apiMock).toHaveBeenCalledWith("/api/dashboard/summary?weeks=8&segment=LANSIA");
+    });
+    expect(screen.getByTestId("location-search")).toHaveTextContent("?segment=LANSIA");
+
+    const updatedLink = await screen.findByRole("link", { name: /Perlu follow-up/i });
+    expect(within(updatedLink).getByText("2")).toBeInTheDocument();
+    expect(updatedLink).toHaveAttribute("href", "/customers?needsFollowUp=true&segment=LANSIA");
   });
 });

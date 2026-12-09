@@ -1,8 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { SEGMENT_LABELS, type Segment } from "../api/customers.ts";
 import { getDashboardSummary } from "../api/dashboard.ts";
 import { AppShell } from "../components/AppShell.tsx";
 import { ErrorState, Skeleton } from "../components/ui.tsx";
+
+const SEGMENT_KEYS: readonly Segment[] = ["LANSIA", "IBU", "MENENGAH_ATAS", "UMUM"];
+
+function parseSegmentParam(raw: string | null): Segment | "" {
+  if (raw && (SEGMENT_KEYS as readonly string[]).includes(raw)) {
+    return raw as Segment;
+  }
+  return "";
+}
 
 const STATUS_CARDS = [
   { key: "SCHEDULED", label: "Terjadwal", tone: "border-slate-300 bg-slate-50 text-slate-900" },
@@ -57,11 +68,27 @@ function formatWeekRangeLabel(weekStartYmd: string): string {
 
 export function DashboardPage() {
   const [weeks, setWeeks] = useState(8);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const segment = parseSegmentParam(searchParams.get("segment"));
 
   const query = useQuery({
-    queryKey: ["dashboard", "summary", weeks],
-    queryFn: () => getDashboardSummary(weeks),
+    queryKey: ["dashboard", "summary", weeks, segment],
+    queryFn: () => getDashboardSummary(weeks, segment),
   });
+
+  function handleSegmentChange(nextValue: string) {
+    const next = new URLSearchParams(searchParams);
+    if (nextValue) {
+      next.set("segment", nextValue);
+    } else {
+      next.delete("segment");
+    }
+    setSearchParams(next);
+  }
+
+  const followUpHref = segment
+    ? `/customers?needsFollowUp=true&segment=${segment}`
+    : "/customers?needsFollowUp=true";
 
   const totalCustomers = query.data
     ? query.data.priorityDistribution.HIGH +
@@ -120,6 +147,21 @@ export function DashboardPage() {
               </div>
             </section>
 
+            <section className="rounded-xl border border-amber-300 bg-amber-50 p-5">
+              <Link
+                to={followUpHref}
+                className="flex flex-wrap items-center justify-between gap-3 text-amber-950 transition-opacity hover:opacity-85"
+              >
+                <div>
+                  <h2 className="text-sm font-bold">Perlu follow-up</h2>
+                  <p className="mt-0.5 text-xs text-amber-900">
+                    Customer dengan reminder tertutup terakhir Tidak Merespons — lihat daftar
+                  </p>
+                </div>
+                <span className="text-2xl font-bold">{query.data.needsFollowUp ?? 0}</span>
+              </Link>
+            </section>
+
             <section className="rounded-xl border border-border bg-white p-5">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-lg font-bold text-text">Distribusi Prioritas Customer</h2>
@@ -158,21 +200,42 @@ export function DashboardPage() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <label htmlFor="dashboard-weeks" className="text-xs font-medium text-muted">
-                    Rentang waktu
-                  </label>
-                  <select
-                    id="dashboard-weeks"
-                    value={weeks}
-                    onChange={(e) => setWeeks(Number(e.target.value))}
-                    className="rounded-lg border border-border bg-white px-3 py-2 text-sm text-text"
-                  >
-                    <option value={4}>4 minggu</option>
-                    <option value={8}>8 minggu</option>
-                    <option value={12}>12 minggu</option>
-                    <option value={26}>26 minggu</option>
-                  </select>
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="dashboard-segment" className="text-xs font-medium text-muted">
+                      Segmen
+                    </label>
+                    <select
+                      id="dashboard-segment"
+                      value={segment}
+                      onChange={(e) => handleSegmentChange(e.target.value)}
+                      className="rounded-lg border border-border bg-white px-3 py-2 text-sm text-text"
+                    >
+                      <option value="">Semua segmen</option>
+                      {SEGMENT_KEYS.map((key) => (
+                        <option key={key} value={key}>
+                          {SEGMENT_LABELS[key]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="dashboard-weeks" className="text-xs font-medium text-muted">
+                      Rentang waktu
+                    </label>
+                    <select
+                      id="dashboard-weeks"
+                      value={weeks}
+                      onChange={(e) => setWeeks(Number(e.target.value))}
+                      className="rounded-lg border border-border bg-white px-3 py-2 text-sm text-text"
+                    >
+                      <option value={4}>4 minggu</option>
+                      <option value={8}>8 minggu</option>
+                      <option value={12}>12 minggu</option>
+                      <option value={26}>26 minggu</option>
+                    </select>
+                  </div>
                 </div>
               </div>
               <div className="mt-4 divide-y divide-border">

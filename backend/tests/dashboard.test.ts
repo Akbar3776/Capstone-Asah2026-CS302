@@ -217,6 +217,7 @@ describe("GET /api/dashboard/summary (T58)", () => {
     const body = res.body as {
       remindersByStatus: Record<string, number>;
       priorityDistribution: Record<string, number>;
+      needsFollowUp: number;
       weeklyResponseRate: Array<{
         weekStart: string;
         responded: number;
@@ -237,6 +238,7 @@ describe("GET /api/dashboard/summary (T58)", () => {
       LOW: 1,
       NONE: 1,
     });
+    expect(body.needsFollowUp).toBe(2);
 
     expect(body.weeklyResponseRate).toEqual([
       { weekStart: threeWeeksAgoMonday, responded: 0, noResponse: 1, rate: 0 },
@@ -244,5 +246,178 @@ describe("GET /api/dashboard/summary (T58)", () => {
       { weekStart: prevMonday, responded: 1, noResponse: 1, rate: 0.5 },
       { weekStart: thisMonday, responded: 1, noResponse: 0, rate: 1 },
     ]);
+  });
+
+  it("returns 422 on invalid segment param", async () => {
+    const { cookie } = await makeAuthCookie();
+    const app = createApp({ prisma, env: makeEnv(), aiClient: dummyAiClient });
+
+    const res = await request(app)
+      .get("/api/dashboard/summary?segment=INVALID")
+      .set("Cookie", cookie);
+    expect(res.status).toBe(422);
+    expect((res.body as { error: { code: string } }).error.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("filters all summary aggregates and needsFollowUp by segment matching /api/customers", async () => {
+    const { cookie } = await makeAuthCookie();
+    const app = createApp({ prisma, env: makeEnv(), aiClient: dummyAiClient });
+
+    const thisMonday = getMondayWibDateKey(new Date());
+    const prevMonday = addDaysYmd(thisMonday, -7);
+
+    const [lansiaFollowUp, lansiaRecovered, ibuFollowUp] = await Promise.all([
+      prisma.customer.create({
+        data: {
+          name: "Lansia FollowUp",
+          phone: "628000300001",
+          segment: "LANSIA",
+          joinedAt: new Date("2026-06-01T00:00:00.000Z"),
+        },
+      }),
+      prisma.customer.create({
+        data: {
+          name: "Lansia Recovered",
+          phone: "628000300002",
+          segment: "LANSIA",
+          joinedAt: new Date("2026-06-01T00:00:00.000Z"),
+        },
+      }),
+      prisma.customer.create({
+        data: {
+          name: "Ibu FollowUp",
+          phone: "628000300003",
+          segment: "IBU",
+          joinedAt: new Date("2026-06-01T00:00:00.000Z"),
+        },
+      }),
+    ]);
+
+    await prisma.priorityPrediction.createMany({
+      data: [
+        {
+          customerId: lansiaRecovered.id,
+          label: "HIGH",
+          labelRank: 3,
+          probLow: 0.05,
+          probMedium: 0.15,
+          probHigh: 0.8,
+          modelVersion: "test-v1",
+          features: {},
+          predictedAt: new Date(),
+        },
+        {
+          customerId: ibuFollowUp.id,
+          label: "LOW",
+          labelRank: 1,
+          probLow: 0.85,
+          probMedium: 0.1,
+          probHigh: 0.05,
+          modelVersion: "test-v1",
+          features: {},
+          predictedAt: new Date(),
+        },
+      ],
+    });
+
+    const sched = await prisma.schedule.create({
+      data: {
+        className: "Senam Pagi",
+        sessionType: "GROUP_CLASS",
+        startsAt: new Date(`${thisMonday}T07:00:00.000+07:00`),
+      },
+    });
+
+    const thisMonTime = new Date(`${thisMonday}T09:00:00.000+07:00`);
+    const prevMonTime = new Date(`${prevMonday}T09:00:00.000+07:00`);
+
+    await prisma.reminder.createMany({
+      data: [
+        { customerId: lansiaFollowUp.id, scheduleId: sched.id, type: "REMINDER", status: "SCHEDULED" },
+        {
+          customerId: lansiaFollowUp.id,
+          scheduleId: sched.id,
+          type: "REMINDER",
+          status: "NO_RESPONSE",
+          sentAt: new Date(thisMonTime.getTime() - 60_000),
+          closedAt: thisMonTime,
+        },
+        {
+          customerId: lansiaRecovered.id,
+          scheduleId: sched.id,
+          type: "REMINDER",
+          status: "NO_RESPONSE",
+          sentAt: new Date(prevMonTime.getTime() - 60_000),
+          closedAt: prevMonTime,
+        },
+        {
+          customerId: lansiaRecovered.id,
+          scheduleId: sched.id,
+          type: "FOLLOW_UP",
+          status: "RESPONDED",
+          sentAt: new Date(thisMonTime.getTime() - 60_000),
+          closedAt: thisMonTime,
+        },
+        {
+          customerId: ibuFollowUp.id,
+          scheduleId: sched.id,
+          type: "REMINDER",
+          status: "SENT",
+          sentAt: thisMonTime,
+        },
+        {
+          customerId: ibuFollowUp.id,
+          scheduleId: sched.id,
+          type: "REMINDER",
+          status: "NO_RESPONSE",
+          sentAt: new Date(prevMonTime.getTime() - 60_000),
+          closedAt: prevMonTime,
+        },
+      ],
+    });
+
+    const [lansiaSummaryRes, lansiaCustRes, allSummaryRes, allCustRes] = await Promise.all([
+      request(app).get("/api/dashboard/summary?weeks=2&segment=LANSIA").set("Cookie", cookie),
+      request(app).get("/api/customers?needsFollowUp=true&segment=LANSIA").set("Cookie", cookie),
+      request(app).get("/api/dashboard/summary?weeks=2").set("Cookie", cookie),
+      request(app).get("/api/customers?needsFollowUp=true").set("Cookie", cookie),
+    ]);
+
+    expect(lansiaSummaryRes.status).toBe(200);
+    expect(lansiaCustRes.status).toBe(200);
+    expect(allSummaryRes.status).toBe(200);
+    expect(allCustRes.status).toBe(200);
+
+    const lansiaSummary = lansiaSummaryRes.body as {
+      remindersByStatus: Record<string, number>;
+      priorityDistribution: Record<string, number>;
+      needsFollowUp: number;
+      weeklyResponseRate: Array<{ weekStart: string; responded: number; noResponse: number; rate: number | null }>;
+    };
+    const lansiaCustomers = lansiaCustRes.body as { pagination: { totalItems: number } };
+    const allSummary = allSummaryRes.body as { needsFollowUp: number };
+    const allCustomers = allCustRes.body as { pagination: { totalItems: number } };
+
+    expect(lansiaSummary.remindersByStatus).toEqual({
+      SCHEDULED: 1,
+      SENT: 0,
+      RESPONDED: 1,
+      NO_RESPONSE: 2,
+    });
+    expect(lansiaSummary.priorityDistribution).toEqual({
+      HIGH: 1,
+      MEDIUM: 0,
+      LOW: 0,
+      NONE: 1,
+    });
+    expect(lansiaSummary.needsFollowUp).toBe(1);
+    expect(lansiaSummary.needsFollowUp).toBe(lansiaCustomers.pagination.totalItems);
+    expect(lansiaSummary.weeklyResponseRate).toEqual([
+      { weekStart: prevMonday, responded: 0, noResponse: 1, rate: 0 },
+      { weekStart: thisMonday, responded: 1, noResponse: 1, rate: 0.5 },
+    ]);
+
+    expect(allSummary.needsFollowUp).toBe(2);
+    expect(allSummary.needsFollowUp).toBe(allCustomers.pagination.totalItems);
   });
 });
