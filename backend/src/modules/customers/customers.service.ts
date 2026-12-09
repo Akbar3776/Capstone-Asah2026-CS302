@@ -170,6 +170,19 @@ function handleUniquePhoneError(err: unknown): never {
   throw err;
 }
 
+export function needsFollowUpConditionSql(): Prisma.Sql {
+  return Prisma.sql`
+    (
+      SELECT r.status::text
+      FROM reminders r
+      WHERE r.customer_id = c.id
+        AND r.status::text IN ('RESPONDED', 'NO_RESPONSE')
+      ORDER BY r.closed_at DESC NULLS LAST, r.updated_at DESC, r.created_at DESC
+      LIMIT 1
+    ) = 'NO_RESPONSE'
+  `;
+}
+
 export async function listCustomers(
   prisma: PrismaClient,
   input: ListCustomersInput,
@@ -197,16 +210,7 @@ export async function listCustomers(
   }
 
   if (input.needsFollowUp === true) {
-    conditions.push(Prisma.sql`
-      (
-        SELECT r.status::text
-        FROM reminders r
-        WHERE r.customer_id = c.id
-          AND r.status::text IN ('RESPONDED', 'NO_RESPONSE')
-        ORDER BY r.closed_at DESC NULLS LAST, r.updated_at DESC, r.created_at DESC
-        LIMIT 1
-      ) = 'NO_RESPONSE'
-    `);
+    conditions.push(needsFollowUpConditionSql());
   }
 
   const whereSql = Prisma.join(conditions, " AND ");

@@ -379,8 +379,10 @@ Query parameter standar untuk daftar: `?page=1&pageSize=20` (`page >= 1`, `pageS
 - Response `200`: `{"updated": 12, "skipped": 0, "modelVersion": "random_forest-v1.0.0"}`.
 - Bila `top_factors` tidak sesuai kontrak saat `explain=true` → `502 AI_BAD_RESPONSE` dan prediksi lama tidak diubah; bila AI gagal → `503 AI_SERVICE_UNAVAILABLE` dan prediksi lama tidak diubah.
 
-#### `GET /api/dashboard/summary` (Tambahan — Phase 7)
-- Query: `weeks?` (`1..26`, default `8`).
+#### `GET /api/dashboard/summary` (Tambahan — Phase 7, diperluas T97)
+- Query: `weeks?` (`1..26`, default `8`), `segment?` (`LANSIA | IBU | MENENGAH_ATAS | UMUM`; nilai lain → `422 VALIDATION_ERROR`).
+- Bila `segment` diisi, seluruh agregat (`remindersByStatus`, `priorityDistribution`, `needsFollowUp`, `weeklyResponseRate`) hanya menghitung customer segmen tersebut.
+- `needsFollowUp`: jumlah customer (pada segmen terpilih) yang reminder tertutup terakhirnya (`RESPONDED` / `NO_RESPONSE`) berstatus `NO_RESPONSE` (identik dengan filter `needsFollowUp=true` pada `GET /api/customers`).
 - Minggu dihitung mulai Senin WIB (`Asia/Jakarta`) berdasarkan `closed_at` reminder berstatus `RESPONDED` atau `NO_RESPONSE`. Jika `responded + noResponse == 0`, `rate` bernilai `null`.
 - Response `200`:
   ```json
@@ -397,6 +399,7 @@ Query parameter standar untuk daftar: `?page=1&pageSize=20` (`page >= 1`, `pageS
       "LOW": 190,
       "NONE": 0
     },
+    "needsFollowUp": 14,
     "weeklyResponseRate": [
       {
         "weekStart": "2026-11-30",
