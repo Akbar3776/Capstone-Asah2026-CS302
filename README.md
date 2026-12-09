@@ -25,6 +25,108 @@ Prototype web admin untuk membantu tim admin Gymnasyum mengelola customer, jadwa
 
 ---
 
+## Model AI & Generative AI
+
+Dokumentasi ringkas model klasifikasi prioritas dan modul GenAI ([laporan evaluasi](docs/ml/evaluation-report.md) · [model card](docs/ml/model-card.md)).
+
+### Permasalahan yang Diselesaikan
+
+Admin Gymnasyum mengelola pengiriman reminder dan follow-up WhatsApp secara manual tanpa pengurutan risiko churn (`UC-P`). Model ML mengklasifikasikan customer ke 3 tingkat prioritas (`LOW`, `MEDIUM`, `HIGH`) dari 9 fitur histori perilaku (kehadiran & respons 30/90 hari) dengan target perilaku pada horizon 30 hari berikutnya (`Q-06`). Di aplikasi web, hasil prediksi tampil sebagai badge prioritas, urutan daftar peserta, dan 2–3 faktor pendorong SHAP (`top_factors`) sebagai **rekomendasi** pendukung keputusan admin (`X-6`), sementara modul GenAI menyusun draft pesan WhatsApp Bahasa Indonesia yang personal sesuai segmen, prioritas, dan tipe pesan.
+
+### Data & Preprocessing
+
+Karena data historis operasional Gymnasyum tidak tersedia, tim membangun dataset synthetic berlabel jelas melalui `ml/generate.py` (`seed=42`, `end_date=2026-11-30`, Faker `id_ID`: 600 customer, 1.581 jadwal, 15.281 booking, dan 14.826 reminder; `UC-N4`). Data kotor divalidasi (`ml/validate.py`), dibersihkan (`ml/clean.py`), lalu diubah menjadi 9 fitur bebas kebocoran waktu di `ml/features.py` (tanpa fitur `segment` maupun `remaining_sessions` karena keterbatasan histori paket per cutoff, `D-25`). Split dilakukan berbasis `customer_id` (80% train / 20% test, 0 overlap) pada 3 tanggal cutoff (`2026-09-01`, `2026-10-01`, `2026-10-31`). Rincian skema dan tahap pembersihan terdokumentasi di [data/README.md](data/README.md) dan [docs/data/preprocessing.md](docs/data/preprocessing.md).
+
+### Perbandingan Model
+
+Seleksi model memakai 5-fold `StratifiedGroupKFold` berbasis `customer_id` pada set train (`1316` baris), dibandingkan terhadap baseline rule-based pada set test (`329` baris):
+
+| Model | Hyperparameter Terbaik | CV F1-macro | Test F1-macro |
+|---|---|---:|---:|
+| Baseline rule-based (`ml/baseline.py`) | Ambang aturan `Q-06` | — | `0.7012` |
+| Logistic Regression | `C=0.1` | `0.7832` | — |
+| **Random Forest (Terpilih)** | `n_estimators=100, max_depth=6, min_samples_leaf=5` | **`0.7902`** | **`0.7824`** |
+| XGBoost | `n_estimators=100, max_depth=3, learning_rate=0.1` | `0.7875` | — |
+
+**Alasan pemilihan:** `random_forest-v1.0.0` mencatat CV F1-macro tertinggi (`0.7902`), unggul `+0.0812` atas baseline (`0.7012`) dan lulus gate kualitas `0.75` (`test_f1_macro = 0.7824`), didukung `shap.TreeExplainer` untuk faktor alasan (`C-15`), serta memenuhi target latensi `/predict` `< 2` detik untuk ≤500 customer pada instance hangat (`Q-18`).
+
+### Evaluasi pada Data Uji
+
+Evaluasi dilakukan pada set test tersisih (`329` baris dari 20% customer, 0 overlap dengan train): **Accuracy = `0.7781`**, **Precision-macro = `0.7819`**, **Recall-macro = `0.7919`**, **F1-macro = `0.7824`** (vs baseline Accuracy `0.7021`, F1-macro `0.7012`).
+
+| Kelas | Precision | Recall | F1-Score | Support |
+|---|---:|---:|---:|---:|
+| `LOW` | `0.7458` | `0.9263` | `0.8263` | `95` |
+| `MEDIUM` | `0.7829` | `0.6966` | `0.7372` | `145` |
+| `HIGH` | `0.8171` | `0.7528` | `0.7836` | `89` |
+
+Confusion matrix (`[LOW, MEDIUM, HIGH]` aktual × prediksi): `[[88, 7, 0], [29, 101, 15], [1, 21, 67]]`. Lihat analisis kesalahan per segmen di [docs/ml/evaluation-report.md](docs/ml/evaluation-report.md).
+
+### Penanganan Ketidakseimbangan Kelas
+
+Pada set train (`1316` baris), distribusi kelas adalah `LOW = 380` (`28.8754%`), `MEDIUM = 579` (`43.9970%`), dan `HIGH = 357` (`27.1277%`) dengan `imbalance_ratio = 1.6218` (ketidakseimbangan ringan). Pipeline memakai `class_weight="balanced"` untuk Logistic Regression & Random Forest serta `sample_weight="balanced"` untuk XGBoost. Eksperimen (`ml/artifacts/experiments.json`): pada Random Forest, `class_weight="balanced"` menghasilkan CV F1-macro sedikit lebih rendah (`0.7902` vs `0.7936` tanpa bobot, `-0.0034`), namun pada data uji mencatat recall `HIGH` (`0.7528` vs `0.7303`) dan test F1-macro (`0.7824` vs `0.7792`) lebih tinggi; pada XGBoost, `sample_weight` meningkatkan CV (`0.7875` vs `0.7833`, `+0.0042`) dan test F1-macro (`0.7790` vs `0.7636`, recall `HIGH` `0.7416` vs `0.7079`).
+
+### Tuning Hyperparameter
+
+Grid search dievaluasi dengan 5-fold `StratifiedGroupKFold` (`customer_id`, `seed=42`) melawan parameter default pustaka:
+
+| Keluarga Model | Grid | Default → Tuned Params | Default CV F1 | Tuned CV F1 | Delta |
+|---|---:|---|---:|---:|---:|
+| Logistic Regression | `3` | `C=1.0` → `C=0.1` | `0.7780` | `0.7832` | `+0.0052` |
+| Random Forest | `12` | `n=100, depth=None, leaf=1` → `n=100, depth=6, leaf=5` | `0.7756` | `0.7902` | `+0.0146` |
+| XGBoost | `8` | `n=100, depth=6, lr=0.3` → `n=100, depth=3, lr=0.1` | `0.7493` | `0.7875` | `+0.0382` |
+
+### Pengaruh Feature Engineering
+
+Ablasi satu kelompok fitur pada Random Forest terbaik (acuan 9 fitur: CV F1-macro `0.7902`, Test `0.7824`):
+
+| Kelompok Fitur Dihapus | Sisa Fitur | CV F1-macro | Test F1-macro | Delta CV |
+|---|---:|---:|---:|---:|
+| `recency_frequency` (`days_since_last_visit`, `visits_30d`, `visits_90d`) | `6` | `0.7746` | `0.7627` | `-0.0156` |
+| `reminder_engagement` (`reminders_sent_90d`, `response_rate_90d`, `consecutive_no_response`) | `6` | `0.7798` | `0.7729` | `-0.0104` |
+| `reliability` (`no_show_rate_90d`, `cancel_rate_90d`) | `7` | `0.7882` | `0.7917` | `-0.0020` |
+| `tenure` (`tenure_days`) | `8` | `0.7890` | `0.7856` | `-0.0012` |
+
+Seluruh kelompok berkontribusi positif di CV, dengan penurunan terbesar dari `recency_frequency` (`-0.0156`) dan `reminder_engagement` (`-0.0104`), sementara efek `reliability` (`-0.0020`) dan `tenure` (`-0.0012`) sangat kecil.
+
+### Generative AI (Gemini)
+
+Endpoint `/generate-draft` memakai model `gemini-3.5-flash-lite` (env `GEMINI_MODEL`) dengan Prompt v2: system instruction aturan nada per segmen/prioritas + larangan waktu relatif/salam jam, diikuti payload JSON terstruktur yang tanggal & jamnya sudah diformat sistem. Setiap keluaran diperiksa checker otomatis (nama customer, nama kelas, tanggal/jam persis, panjang `80–700` karakter, bebas `relative_time`). Bila gagal, sistem otomatis jatuh ke template deterministik dengan salah satu alasan fallback: `disabled`, `invalid_key`, `quota`, `timeout`, `api_error`, atau `check_failed`. Evaluasi rubrik 30 sampel (`ai-service/eval/results.csv`) mencatat **30/30** dari Gemini dan **30/30 lulus** (melebihi ambang `>= 27/30`); detail lengkap ada di [docs/ai/prompt.md](docs/ai/prompt.md).
+
+### Sumber Data, API & Library
+
+| Item | Kegunaan | Versi | Sumber |
+|---|---|---|---|
+| Dataset synthetic | Data customer, jadwal, booking, reminder (`UC-N4`) | `seed=42` (`ml/generate.py`) | Buatan tim (`Faker id_ID`) |
+| Gemini API | Generasi draft pesan WhatsApp Bahasa Indonesia | `gemini-3.5-flash-lite` | [Google AI for Developers](https://ai.google.dev/) |
+| pandas | Manipulasi tabel, cleaning, fitur, dataset | `3.1.2` | [pandas](https://pandas.pydata.org/) |
+| NumPy | Komputasi array numerik & metrik | `2.5.5` | [NumPy](https://numpy.org/) |
+| scikit-learn | Pipeline, CV, Logistic Regression, Random Forest | `1.9.1` | [scikit-learn](https://scikit-learn.org/) |
+| XGBoost | Kandidat model gradient boosting | `3.4.1` | [XGBoost](https://xgboost.readthedocs.io/) |
+| SHAP | `TreeExplainer` faktor prioritas (`C-15`) | `0.54.1` | [SHAP](https://shap.readthedocs.io/) |
+| Faker | Generator identitas fiktif `id_ID` | `40.69.0` | [Faker](https://faker.readthedocs.io/) |
+| Matplotlib | Visualisasi EDA & confusion matrix | `3.11.2` | [Matplotlib](https://matplotlib.org/) |
+| Seaborn | Grafik statistik notebook EDA/evaluasi | `0.13.2` | [Seaborn](https://seaborn.pydata.org/) |
+| Jupyter | Eksekusi notebook EDA, modeling, error analysis | `1.1.1` | [Jupyter](https://jupyter.org/) |
+| joblib | Serialisasi artefak `model.joblib` | `1.6.0` | [joblib](https://joblib.readthedocs.io/) |
+| FastAPI | REST API layanan AI (`/health`, `/predict`, `/generate-draft`) | `0.165.2` | [FastAPI](https://fastapi.tiangolo.com/) |
+| Pydantic | Validasi skema strict & settings (`pydantic-settings`) | `2.16.4` | [Pydantic](https://docs.pydantic.dev/) |
+| google-genai | SDK resmi pemanggilan Gemini API | `3.7.0` | [Google Gen AI SDK](https://googleapis.github.io/python-genai/) |
+| Express | REST API backend & static serving | `^5.3.0` | [Express](https://expressjs.com/) |
+| Prisma | ORM & migrasi PostgreSQL (`@prisma/adapter-pg`) | `^7.10.1` | [Prisma](https://www.prisma.io/) |
+| PostgreSQL | Penyimpanan relasional persisten (Docker) | `16` | [PostgreSQL](https://www.postgresql.org/) |
+| zod | Validasi request/respons trust boundary backend | `^4.6.7` | [Zod](https://zod.dev/) |
+| React | Antarmuka web admin (`react` & `react-dom`) | `^19.3.1` | [React](https://react.dev/) |
+| Vite | Module bundler & dev server frontend | `^8.4.0` | [Vite](https://vite.dev/) |
+| Tailwind CSS | Utilitas styling responsif (`@tailwindcss/vite`) | `^4.3.5` | [Tailwind CSS](https://tailwindcss.com/) |
+| TanStack Query | Caching & sinkronisasi state data server | `^5.108.5` | [TanStack Query](https://tanstack.com/query) |
+| React Router | Routing SPA & rute terlindungi (`react-router-dom`) | `^7.18.7` | [React Router](https://reactrouter.com/) |
+| Vitest | Test runner unit/integrasi backend & web | `^5.1.2` | [Vitest](https://vitest.dev/) |
+| Playwright | Uji E2E & responsivitas multi-viewport | `1.65.2` | [Playwright](https://playwright.dev/) |
+| Cloudflare Tunnel | Ekspos demo lokal via HTTPS (`cloudflared`, `D-31`) | Lokal (`D-31`) | [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) |
+
+---
+
 ## Menjalankan Lokal (Dari Clone Bersih)
 
 ### Prasyarat
