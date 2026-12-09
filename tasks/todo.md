@@ -13,7 +13,7 @@
 - [x] **Q-06** — Aturan label prioritas: pakai default (`tasks/plan.md` §9) — dijawab 2026-12-06
 - [x] **Q** — Jawab Q-02..Q-04, Q-07..Q-15, Q-17..Q-20 di `tasks/plan.md` §9 (atau "pakai default") dan catat jawabannya di bawah tabel Q — pakai default (diterapkan agen, 2026-12-06)
 - [x] **Q-21** — Hosting: **laptop tim + Cloudflare Tunnel di domain tim** (URL tetap; cadangan quick tunnel — D-31) — dijawab 2026-12-06
-- [ ] **Q-22** — Jendela waktu demo dijamin hidup selama masa penilaian (worksheet WS-FS06/WS-AI07; default: tetap D-31 + jadwal diumumkan + video cadangan; lihat `tasks/plan.md` §9) — **dijawab manusia sebelum T101**
+- [x] **Q-22** — Jendela waktu demo selama masa penilaian (WS-FS06/WS-AI07): laptop + Cloudflare Tunnel (D-31) dibiarkan menyala sepanjang masa penilaian, dengan video demo sebagai cadangan — dijawab 2026-12-10
 
 ## Phase 1 — Foundation & Contracts
 - [x] **T01** [Sequential] — Bootstrap repositori (`.gitignore`) | Ref: `docs/PP` C-12, H-2, J-W1 ("menyiapkan repositori GitHub"), R-9 | Verify: `git status --short && git check-ignore -v .env backend/.env && ! git check-ignore -q .env.example && git remote get-url origin | grep -q 'Akbar3776/Capstone-Asah2026-CS302' && git log -1 --format=%s | grep -qE '^chore\(repo\): ' && echo OK`
