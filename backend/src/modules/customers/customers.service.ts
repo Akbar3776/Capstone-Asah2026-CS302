@@ -1,8 +1,100 @@
+import { parse as parseCsv } from "csv-parse/sync";
+import { z } from "zod";
 import { Prisma, type PrismaClient, type Segment } from "../../../generated/prisma/client.js";
 import type { PaginatedResult } from "../../lib/pagination.js";
 import { paginatedResponse } from "../../lib/pagination.js";
 import { toWibParts } from "../../lib/time.js";
 import { HttpError } from "../../lib/validate.js";
+
+export const SEGMENTS = ["LANSIA", "IBU", "MENENGAH_ATAS", "UMUM"] as const;
+export const EXPECTED_IMPORT_HEADERS = [
+  "name",
+  "phone",
+  "segment",
+  "remaining_sessions",
+  "joined_at",
+] as const;
+export const MAX_IMPORT_ROWS = 500;
+
+export function isValidYmd(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+export const phoneSchema = z
+  .string({ error: "Nomor telepon wajib diisi" })
+  .transform((raw, ctx) => {
+    const trimmed = raw.trim();
+    if (trimmed === "") {
+      ctx.addIssue({ code: "custom", message: "Nomor telepon wajib diisi" });
+      return z.NEVER;
+    }
+    const stripped = trimmed.replace(/[\s-]+/g, "");
+    const normalized = stripped.startsWith("+62")
+      ? `62${stripped.slice(3)}`
+      : stripped.startsWith("0")
+        ? `62${stripped.slice(1)}`
+        : stripped;
+
+    if (/[^0-9]/.test(normalized)) {
+      ctx.addIssue({ code: "custom", message: "Nomor telepon hanya boleh berisi angka" });
+      return z.NEVER;
+    }
+    if (!/^62\d{8,13}$/.test(normalized)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Nomor telepon harus berawalan 62 atau 0 dengan panjang 10–15 digit",
+      });
+      return z.NEVER;
+    }
+    return normalized;
+  });
+
+export const joinedAtSchema = z
+  .string({ error: "Tanggal bergabung harus berformat YYYY-MM-DD" })
+  .refine(isValidYmd, "Tanggal bergabung harus berformat YYYY-MM-DD yang valid")
+  .refine(
+    (value) => value <= todayWibDateString(),
+    "Tanggal bergabung tidak boleh melebihi hari ini",
+  );
+
+export const createCustomerSchema = z.object({
+  name: z
+    .string({ error: "Nama wajib diisi" })
+    .trim()
+    .min(1, "Nama wajib diisi")
+    .max(100, "Nama maksimal 100 karakter"),
+  phone: phoneSchema,
+  segment: z.enum(SEGMENTS, { error: "Segmen tidak valid" }),
+  remainingSessions: z
+    .number({ error: "Sisa sesi harus berupa angka bulat" })
+    .int("Sisa sesi harus berupa angka bulat")
+    .min(0, "Sisa sesi minimal 0")
+    .max(500, "Sisa sesi maksimal 500")
+    .default(0),
+  joinedAt: joinedAtSchema.optional(),
+});
+
+export const updateCustomerSchema = z.object({
+  name: z
+    .string({ error: "Nama wajib diisi" })
+    .trim()
+    .min(1, "Nama wajib diisi")
+    .max(100, "Nama maksimal 100 karakter")
+    .optional(),
+  phone: phoneSchema.optional(),
+  segment: z.enum(SEGMENTS, { error: "Segmen tidak valid" }).optional(),
+  remainingSessions: z
+    .number({ error: "Sisa sesi harus berupa angka bulat" })
+    .int("Sisa sesi harus berupa angka bulat")
+    .min(0, "Sisa sesi minimal 0")
+    .max(500, "Sisa sesi maksimal 500")
+    .optional(),
+  joinedAt: joinedAtSchema.optional(),
+});
 
 export type PriorityFilter = "HIGH" | "MEDIUM" | "LOW" | "NONE";
 export type CustomerSortBy = "priority" | "name" | "createdAt";
@@ -657,6 +749,188 @@ export async function updateCustomer(
     return toCustomerRecordDto(updated);
   } catch (err) {
     return handleUniquePhoneError(err);
+  }
+}
+
+export interface ImportRowError {
+  line: number;
+  field: string;
+  message: string;
+}
+
+const IMPORT_FIELD_MAP: Record<string, string> = {
+  remainingSessions: "remaining_sessions",
+  joinedAt: "joined_at",
+};
+
+function throwImportInvalid(message: string, rows: ImportRowError[]): never {
+  throw new HttpError(422, "IMPORT_INVALID", message, { rows });
+}
+
+export async function importCustomersCsv(
+  prisma: PrismaClient,
+  rawCsv: string,
+): Promise<{ created: number }> {
+  const normalizedCsv = rawCsv.replace(/(?:\r?\n)+$/, "");
+  if (normalizedCsv.trim() === "") {
+    throwImportInvalid("File CSV kosong.", [{ line: 1, field: "csv", message: "File CSV kosong." }]);
+  }
+
+  let parsedRaw: unknown;
+  try {
+    parsedRaw = parseCsv(normalizedCsv, {
+      bom: true,
+      skip_empty_lines: false,
+      relax_column_count: true,
+    });
+  } catch {
+    throwImportInvalid("Format CSV tidak dapat dibaca.", [
+      { line: 1, field: "csv", message: "Format CSV tidak dapat dibaca." },
+    ]);
+  }
+
+  if (!Array.isArray(parsedRaw) || parsedRaw.length === 0) {
+    throwImportInvalid("File CSV kosong.", [{ line: 1, field: "csv", message: "File CSV kosong." }]);
+  }
+
+  const records = parsedRaw.map((row) =>
+    Array.isArray(row) ? row.map((cell) => String(cell ?? "")) : [String(row ?? "")],
+  );
+  const header = records[0]?.map((col) => col.trim()) ?? [];
+  const headerMatches =
+    header.length === EXPECTED_IMPORT_HEADERS.length &&
+    EXPECTED_IMPORT_HEADERS.every((expected, idx) => header[idx] === expected);
+  if (!headerMatches) {
+    const msg = `Header CSV harus persis: ${EXPECTED_IMPORT_HEADERS.join(",")}`;
+    throwImportInvalid(msg, [{ line: 1, field: "header", message: msg }]);
+  }
+
+  const dataRows = records.slice(1);
+  while (dataRows.length > 0 && dataRows[dataRows.length - 1]?.every((cell) => cell.trim() === "")) {
+    dataRows.pop();
+  }
+
+  if (dataRows.length === 0) {
+    const msg = "File CSV tidak memiliki baris data customer.";
+    throwImportInvalid(msg, [{ line: 2, field: "csv", message: msg }]);
+  }
+
+  if (dataRows.length > MAX_IMPORT_ROWS) {
+    const msg = `Maksimal ${MAX_IMPORT_ROWS} baris data per impor CSV.`;
+    throwImportInvalid(msg, [{ line: MAX_IMPORT_ROWS + 2, field: "csv", message: msg }]);
+  }
+
+  const rowErrors: ImportRowError[] = [];
+  const validRows: Array<{
+    line: number;
+    name: string;
+    phone: string;
+    segment: Segment;
+    remainingSessions: number;
+    joinedAt: string;
+  }> = [];
+  const seenPhones = new Map<string, number>();
+
+  for (let idx = 0; idx < dataRows.length; idx += 1) {
+    const line = idx + 2;
+    const cells = dataRows[idx] ?? [];
+    if (cells.length !== EXPECTED_IMPORT_HEADERS.length) {
+      rowErrors.push({
+        line,
+        field: "csv",
+        message: `Jumlah kolom harus ${EXPECTED_IMPORT_HEADERS.length} sesuai header.`,
+      });
+      continue;
+    }
+
+    const [rawName, rawPhone, rawSegment, rawSessions, rawJoinedAt] = cells.map((c) => c.trim());
+    const parsedSessions: unknown = /^-?\d+$/.test(rawSessions ?? "")
+      ? Number(rawSessions)
+      : (rawSessions ?? "");
+
+    const parsed = createCustomerSchema.safeParse({
+      name: rawName ?? "",
+      phone: rawPhone ?? "",
+      segment: rawSegment ?? "",
+      remainingSessions: parsedSessions,
+      joinedAt: rawJoinedAt ?? "",
+    });
+
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        const rawField = String(issue.path[0] ?? "csv");
+        rowErrors.push({
+          line,
+          field: IMPORT_FIELD_MAP[rawField] ?? rawField,
+          message: issue.message,
+        });
+      }
+      continue;
+    }
+
+    const firstLine = seenPhones.get(parsed.data.phone);
+    if (firstLine !== undefined) {
+      rowErrors.push({
+        line,
+        field: "phone",
+        message: `Nomor telepon duplikat dengan baris ${firstLine}.`,
+      });
+      continue;
+    }
+
+    seenPhones.set(parsed.data.phone, line);
+    validRows.push({
+      line,
+      name: parsed.data.name,
+      phone: parsed.data.phone,
+      segment: parsed.data.segment,
+      remainingSessions: parsed.data.remainingSessions,
+      joinedAt: parsed.data.joinedAt ?? todayWibDateString(),
+    });
+  }
+
+  if (seenPhones.size > 0) {
+    const existingCustomers = await prisma.customer.findMany({
+      where: { phone: { in: Array.from(seenPhones.keys()) } },
+      select: { phone: true },
+    });
+    const existingSet = new Set(existingCustomers.map((c) => c.phone));
+    for (const row of validRows) {
+      if (existingSet.has(row.phone)) {
+        rowErrors.push({
+          line: row.line,
+          field: "phone",
+          message: "Nomor telepon sudah terdaftar di database.",
+        });
+      }
+    }
+  }
+
+  if (rowErrors.length > 0) {
+    rowErrors.sort((a, b) => a.line - b.line);
+    throwImportInvalid(`Impor gagal: ditemukan ${rowErrors.length} kesalahan.`, rowErrors);
+  }
+
+  try {
+    const result = await prisma.$transaction((tx) =>
+      tx.customer.createMany({
+        data: validRows.map((row) => ({
+          name: row.name,
+          phone: row.phone,
+          segment: row.segment,
+          remainingSessions: row.remainingSessions,
+          joinedAt: new Date(`${row.joinedAt}T00:00:00.000Z`),
+        })),
+      }),
+    );
+    return { created: result.count };
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      throwImportInvalid("Nomor telepon sudah terdaftar di database.", [
+        { line: 2, field: "phone", message: "Nomor telepon sudah terdaftar di database." },
+      ]);
+    }
+    throw err;
   }
 }
 

@@ -90,6 +90,7 @@ Query parameter standar untuk daftar: `?page=1&pageSize=20` (`page >= 1`, `pageS
 | `GET /api/auth/me` | Profil admin yang sedang login | Wajib |
 | `GET /api/customers` | Daftar customer + filter/urut/pagination + prioritas | Wajib |
 | `POST /api/customers` | Tambah customer baru | Wajib |
+| `POST /api/customers/import` | Impor massal customer dari CSV (maks 500 baris, all-or-nothing) | Wajib |
 | `GET /api/customers/:id` | Detail customer + prioritas + histori kehadiran & reminder | Wajib |
 | `PATCH /api/customers/:id` | Ubah data customer parsial | Wajib |
 | `DELETE /api/customers/:id` | Hapus customer (cascade) | Wajib |
@@ -183,6 +184,13 @@ Query parameter standar untuk daftar: `?page=1&pageSize=20` (`page >= 1`, `pageS
 
 #### `POST /api/customers`
 - Body: `{name, phone, segment, remainingSessions?, joinedAt?}` → `201` `{customer}`.
+
+#### `POST /api/customers/import` (Tambahan — T98)
+- Body: `{"csv": string}` (di bawah batas body `100kb`, maksimal `500` baris data).
+- Header CSV wajib persis: `name,phone,segment,remaining_sessions,joined_at`.
+- Setiap baris divalidasi dengan aturan `POST /api/customers` (normalisasi telepon `62...`, enum segmen, sisa sesi `>= 0`, `joined_at` `YYYY-MM-DD`).
+- Mode *all-or-nothing*: bila ada header salah, file kosong, `>500` baris, baris invalid, atau nomor telepon duplikat (di dalam file maupun sudah ada di DB), seluruh impor ditolak dengan `422 IMPORT_INVALID` dan `details.rows: [{ line, field, message }]` (header = baris 1), tanpa data tersimpan.
+- Semua valid → satu transaksi `createMany`, response `201 {"created": n}`. Customer baru belum memiliki prediksi prioritas hingga admin memicu `POST /api/priorities/refresh`.
 
 #### `GET /api/customers/:id`
 - Response `200`:

@@ -13,6 +13,7 @@ import {
 import { AppShell } from "../components/AppShell.tsx";
 import { usePriorityRefresh } from "../api/priorities.ts";
 import { CustomerForm } from "../components/CustomerForm.tsx";
+import { CustomerImport } from "../components/CustomerImport.tsx";
 import { PriorityBadge } from "../components/PriorityBadge.tsx";
 import {
   Button,
@@ -48,6 +49,7 @@ export function CustomersPage() {
     setNeedsFollowUpInput(needsFollowUp);
   }
   const [formOpen, setFormOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<CustomerListItem | null>(null);
   const [deletingCustomer, setDeletingCustomer] = useState<CustomerListItem | null>(null);
   const debounceRef = useRef<number | null>(null);
@@ -150,6 +152,9 @@ export function CustomersPage() {
               onClick={() => priorityRefresh.triggerRefresh()}
             >
               {priorityRefresh.isRefreshing ? "Memuat ulang…" : "Muat ulang prioritas"}
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => setImportOpen(true)}>
+              Impor CSV
             </Button>
             <Button type="button" onClick={openCreateForm}>
               Tambah customer
@@ -375,6 +380,11 @@ export function CustomersPage() {
           setFormOpen(false);
           setEditingCustomer(null);
         }}
+      />
+
+      <CustomerImport
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
       />
 
       <ConfirmDialog
