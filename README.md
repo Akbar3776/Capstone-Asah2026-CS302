@@ -242,4 +242,5 @@ npm --prefix web run e2e
 - **Data Dictionary & Asumsi:** [data/README.md](data/README.md) · [data/ASSUMPTIONS.md](data/ASSUMPTIONS.md) · [Preprocessing Data](docs/data/preprocessing.md) · [EDA Insights](docs/data/eda-insights.md)
 - **Model Card, Evaluasi & Prompt AI:** [docs/ml/model-card.md](docs/ml/model-card.md) · [docs/ml/evaluation-report.md](docs/ml/evaluation-report.md) · [docs/ai/prompt.md](docs/ai/prompt.md)
 - **Matriks & Template Pengujian:** [docs/testing/test-plan.md](docs/testing/test-plan.md) · [docs/testing/test-log-template.csv](docs/testing/test-log-template.csv)
+- **Checklist Bukti Worksheet Capstone:** [docs/capstone-checklist.md](docs/capstone-checklist.md)
 - **Batasan Kualitas & Kontribusi:** [CONSTRAINTS.md](CONSTRAINTS.md) · [AGENTS.md](AGENTS.md)
