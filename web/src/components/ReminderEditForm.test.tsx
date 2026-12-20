@@ -5,8 +5,13 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../auth/AuthProvider.tsx";
 import * as apiModule from "../lib/api.ts";
+import { toDateKeyWib } from "../lib/format.ts";
 import { ReminderDetailPage } from "../pages/ReminderDetailPage.tsx";
 import { StatusTimeline } from "./StatusTimeline.tsx";
+
+// Relatif terhadap hari ini agar uji tidak gagal saat tanggal contoh terlewati.
+const futureDateA = toDateKeyWib(new Date(Date.now() + 7 * 86_400_000));
+const futureDateB = toDateKeyWib(new Date(Date.now() + 8 * 86_400_000));
 
 describe("StatusTimeline & ReminderEditForm", () => {
   beforeEach(() => {
@@ -214,16 +219,16 @@ describe("StatusTimeline & ReminderEditForm", () => {
             admin: { id: "a1", email: "admin@gym.local", name: "Admin" },
           });
         }
-        if (path.startsWith("/api/schedules") && path.includes("2026-12-20")) {
+        if (path.startsWith("/api/schedules") && path.includes(futureDateA)) {
           return Promise.resolve({
             data: [
               {
                 id: "s21",
                 className: "Zumba Malam 21",
                 sessionType: "GROUP_CLASS",
-                date: "2026-12-20",
+                date: futureDateA,
                 time: "19:00",
-                startsAt: "2026-12-20T12:00:00.000Z",
+                startsAt: `${futureDateA}T12:00:00.000Z`,
                 durationMinutes: 60,
                 coachName: null,
                 location: null,
@@ -304,7 +309,7 @@ describe("StatusTimeline & ReminderEditForm", () => {
 
     const dateInput = screen.getByLabelText("Tanggal jadwal") as HTMLInputElement;
     await user.clear(dateInput);
-    await user.type(dateInput, "2026-12-20");
+    await user.type(dateInput, futureDateA);
 
     expect(
       await screen.findByRole("option", { name: /Zumba Malam 21 —/ }),
@@ -338,16 +343,16 @@ describe("StatusTimeline & ReminderEditForm", () => {
             admin: { id: "a1", email: "admin@gym.local", name: "Admin" },
           });
         }
-        if (path.startsWith("/api/schedules") && path.includes("2026-12-20")) {
+        if (path.startsWith("/api/schedules") && path.includes(futureDateA)) {
           return Promise.resolve({
             data: [
               {
                 id: "s21",
                 className: "Zumba Malam 21",
                 sessionType: "GROUP_CLASS",
-                date: "2026-12-20",
+                date: futureDateA,
                 time: "19:00",
-                startsAt: "2026-12-20T12:00:00.000Z",
+                startsAt: `${futureDateA}T12:00:00.000Z`,
                 durationMinutes: 60,
                 coachName: null,
                 location: null,
@@ -357,16 +362,16 @@ describe("StatusTimeline & ReminderEditForm", () => {
             pagination: { page: 1, pageSize: 100, totalItems: 1, totalPages: 1 },
           });
         }
-        if (path.startsWith("/api/schedules") && path.includes("2026-12-21")) {
+        if (path.startsWith("/api/schedules") && path.includes(futureDateB)) {
           return Promise.resolve({
             data: [
               {
                 id: "s22",
                 className: "Pilates Pagi 22",
                 sessionType: "GROUP_CLASS",
-                date: "2026-12-21",
+                date: futureDateB,
                 time: "08:00",
-                startsAt: "2026-12-21T01:00:00.000Z",
+                startsAt: `${futureDateB}T01:00:00.000Z`,
                 durationMinutes: 60,
                 coachName: null,
                 location: null,
@@ -442,12 +447,12 @@ describe("StatusTimeline & ReminderEditForm", () => {
     const scheduleSelect = (await screen.findByLabelText("Ubah jadwal reminder")) as HTMLSelectElement;
     const dateInput = screen.getByLabelText("Tanggal jadwal") as HTMLInputElement;
 
-    fireEvent.change(dateInput, { target: { value: "2026-12-20" } });
+    fireEvent.change(dateInput, { target: { value: futureDateA } });
     expect(await screen.findByRole("option", { name: /Zumba Malam 21 —/ })).toBeInTheDocument();
     await user.selectOptions(scheduleSelect, "s21");
     expect(scheduleSelect).toHaveValue("s21");
 
-    fireEvent.change(dateInput, { target: { value: "2026-12-21" } });
+    fireEvent.change(dateInput, { target: { value: futureDateB } });
     expect(await screen.findByRole("option", { name: /Pilates Pagi 22 —/ })).toBeInTheDocument();
     expect(scheduleSelect).toHaveValue("s1");
     expect(scheduleSelect.selectedOptions[0]?.textContent).toBe(
