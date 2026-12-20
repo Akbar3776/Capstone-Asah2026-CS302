@@ -3,6 +3,7 @@
 Prototype web admin untuk membantu tim admin Gymnasyum mengelola customer, jadwal sesi/group class, peserta, reminder, dan status follow-up dalam satu tempat, dilengkapi klasifikasi prioritas follow-up (`Low`/`Medium`/`High`) berbasis machine learning beserta faktor alasannya, ringkasan dashboard, serta pembuatan draft pesan Bahasa Indonesia menggunakan Gemini API (dengan fallback template). Pengiriman pesan WhatsApp tetap dilakukan manual oleh admin (dibantu tombol **Salin** & tautan `wa.me`), dan seluruh data pada prototype ini menggunakan data synthetic (bukan implementasi produksi).
 
 - **URL Demo tim A26-CS302 (aktif saat laptop demo & tunnel menyala):** `https://gymnasyum.akbar3776.me`. Bila menjalankan aplikasi sendiri, pakai alamat Anda sendiri ([langkah 5](#5-jalankan-mode-demo-produksi--cloudflare-tunnel)).
+- **Model AI (unduh):** [folder Google Drive](https://drive.google.com/drive/folders/1lsIGBlDb4urixb5K3-7Vbruj1-h99fQu?usp=sharing) berisi `model.joblib`, `metadata.json`, dan contoh kode. Cara memuatnya ada di [Unduh & Muat Model](#unduh--muat-model).
 - **Akun Demo:** kredensial admin demo dibagikan melalui kanal internal tim (tidak pernah disimpan di repositori).
 
 ---
@@ -88,6 +89,29 @@ Ablasi satu kelompok fitur pada Random Forest terbaik (acuan 9 fitur: CV F1-macr
 | `tenure` (`tenure_days`) | `8` | `0.7890` | `0.7856` | `-0.0012` |
 
 Seluruh kelompok berkontribusi positif di CV, dengan penurunan terbesar dari `recency_frequency` (`-0.0156`) dan `reminder_engagement` (`-0.0104`), sementara efek `reliability` (`-0.0020`) dan `tenure` (`-0.0012`) sangat kecil.
+
+### Unduh & Muat Model
+
+Model terlatih `random_forest-v1.0.0` dapat diunduh dari [folder Google Drive](https://drive.google.com/drive/folders/1lsIGBlDb4urixb5K3-7Vbruj1-h99fQu?usp=sharing). Berkas yang sama sudah ada di `ai-service/models/`, jadi tidak perlu diunduh lagi untuk menjalankan aplikasi dari repositori ini.
+
+```bash
+pip install scikit-learn==1.9.1 joblib==1.6.0 numpy==2.5.5 pandas==3.1.2
+```
+
+Jalankan dari folder yang berisi `model.joblib` dan `metadata.json`:
+
+```python
+import json
+import joblib
+import pandas as pd
+
+model = joblib.load("model.joblib")
+meta = json.load(open("metadata.json", encoding="utf-8"))
+
+# Nilai mengikuti urutan meta["feature_order"]
+x = pd.DataFrame([[75, 0, 1, 0.5, 0.0, 4, 0.0, 4, 200]], columns=meta["feature_order"])
+print(meta["classes"][int(model.predict(x)[0])])  # HIGH
+```
 
 ### Generative AI (Gemini)
 
