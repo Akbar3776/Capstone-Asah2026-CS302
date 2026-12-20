@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [ -z "${APP_URL:-}" ]; then
-  echo "ERROR: Variabel environment APP_URL wajib diisi (contoh: APP_URL=https://gymnasyum.akbar3776.me)." >&2
+  echo "ERROR: Variabel environment APP_URL wajib diisi (isi dengan alamat demo Anda, contoh: APP_URL=https://gymnasyum.example.com)." >&2
   exit 1
 fi
 
