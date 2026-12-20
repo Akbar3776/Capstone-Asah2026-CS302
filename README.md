@@ -2,7 +2,7 @@
 
 Prototype web admin untuk membantu tim admin Gymnasyum mengelola customer, jadwal sesi/group class, peserta, reminder, dan status follow-up dalam satu tempat, dilengkapi klasifikasi prioritas follow-up (`Low`/`Medium`/`High`) berbasis machine learning beserta faktor alasannya, ringkasan dashboard, serta pembuatan draft pesan Bahasa Indonesia menggunakan Gemini API (dengan fallback template). Pengiriman pesan WhatsApp tetap dilakukan manual oleh admin (dibantu tombol **Salin** & tautan `wa.me`), dan seluruh data pada prototype ini menggunakan data synthetic (bukan implementasi produksi).
 
-- **URL Demo (aktif saat laptop demo & tunnel menyala):** `https://gymnasyum.akbar3776.me`
+- **URL Demo tim A26-CS302 (aktif saat laptop demo & tunnel menyala):** `https://gymnasyum.akbar3776.me`. Bila menjalankan aplikasi sendiri, pakai alamat Anda sendiri ([langkah 5](#5-jalankan-mode-demo-produksi--cloudflare-tunnel)).
 - **Akun Demo:** kredensial admin demo dibagikan melalui kanal internal tim (tidak pernah disimpan di repositori).
 
 ---
@@ -11,7 +11,7 @@ Prototype web admin untuk membantu tim admin Gymnasyum mengelola customer, jadwa
 
 ```text
 [Browser: web admin React/Vite/Tailwind]
-        │  HTTPS https://gymnasyum.akbar3776.me  (Cloudflare Tunnel bernama)
+        │  HTTPS APP_URL  (Cloudflare Tunnel bernama)
         ▼
 [laptop demo] backend Node 22/Express 5 (127.0.0.1:3000) — /api/* + menyajikan web/dist (same-origin)
         │ ──── Prisma 7 (@prisma/adapter-pg) ────► [PostgreSQL 16, Docker, 127.0.0.1:5433]
@@ -160,6 +160,7 @@ cp ai-service/.env.example ai-service/.env
 ```
 
 Pastikan:
+- `.env` (root, hanya untuk mode demo di langkah 5): `APP_URL` (alamat publik milik Anda, bukan nilai contoh) dan `TUNNEL_TOKEN` dari akun Cloudflare Anda.
 - `backend/.env`: `DATABASE_URL=postgresql://postgres:postgres@localhost:5433/gymnasyum`, `JWT_SECRET` (≥32 karakter acak), `AI_SERVICE_API_KEY` (sama dengan `ai-service/.env`), serta `ADMIN_EMAIL` / `ADMIN_PASSWORD` untuk seed.
 - `ai-service/.env`: `AI_SERVICE_API_KEY` (sama dengan `backend/.env`) dan `GEMINI_API_KEY` (opsional; tanpa key valid, `/generate-draft` memakai template cadangan).
 
@@ -191,13 +192,16 @@ Buka `http://localhost:5173` di browser.
 
 ### 5. Jalankan Mode Demo Produksi + Cloudflare Tunnel
 
-Lihat langkah lengkap di [docs/deploy.md](docs/deploy.md):
+Lihat langkah lengkap di [docs/deploy.md](docs/deploy.md), termasuk cara menyiapkan tunnel di akun Cloudflare Anda:
 
 ```bash
 bash scripts/demo.sh
-# Di terminal lain untuk memastikan semua endpoint siap (HTTP 200):
-APP_URL=https://gymnasyum.akbar3776.me bash scripts/warmup.sh
+# Di terminal lain untuk memastikan semua endpoint siap (HTTP 200).
+# Ganti dengan alamat Anda sendiri (sama dengan APP_URL di .env root):
+APP_URL=https://gymnasyum.example.com bash scripts/warmup.sh
 ```
+
+Tidak punya domain? Kosongkan `TUNNEL_TOKEN`. `demo.sh` akan menampilkan alamat acak `https://….trycloudflare.com` di terminal; pakai alamat itu sebagai `APP_URL` saat menjalankan `warmup.sh`.
 
 ### 6. Pengujian & Pemeriksaan Kualitas
 
