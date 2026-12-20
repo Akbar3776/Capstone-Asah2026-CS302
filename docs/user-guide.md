@@ -7,7 +7,7 @@ Panduan langkah demi langkah untuk admin Gymnasyum menjalankan alur kerja harian
 ## 1. Login & Navigasi Utama
 
 1. Buka halaman aplikasi; bila belum masuk, sistem otomatis mengarahkan ke **`/login`**.
-2. Masukkan **Email** dan **Kata sandi** akun admin (kredensial demo dibagikan melalui kanal internal tim, tidak disimpan di repositori), lalu klik **Masuk**.
+2. Masukkan **Email** dan **Kata Sandi** akun admin (kredensial demo dibagikan melalui kanal internal tim, tidak disimpan di repositori), lalu klik **Masuk**.
 3. Setelah masuk, bilah navigasi utama menyediakan empat menu:
    - **Jadwal** (`/`) — daftar jadwal kelas/sesi mendatang (halaman beranda).
    - **Customer** (`/customers`) — daftar customer beserta label prioritas follow-up.
@@ -21,9 +21,11 @@ Panduan langkah demi langkah untuk admin Gymnasyum menjalankan alur kerja harian
 
 1. Buka menu **Dashboard** (`/dashboard`) untuk melihat gambaran umum operasional:
    - **Ringkasan Status Reminder** (*Semua waktu*): jumlah seluruh reminder berstatus **Terjadwal**, **Terkirim**, **Direspons**, dan **Tidak Merespons**.
+   - **Perlu follow-up**: jumlah customer yang reminder selesai terakhirnya berstatus **Tidak Merespons**. Klik kartunya untuk membuka daftar customer tersebut di halaman Customer.
    - **Distribusi Prioritas Customer**: jumlah dan persentase customer untuk kategori **Tinggi**, **Sedang**, **Rendah**, dan **Belum ada**.
    - **Tingkat Respons per Minggu**: rasio keberhasilan respons per pekan (mis. `Pekan 12–18 Okt 2026`), dihitung mulai Senin WIB berdasarkan reminder yang sudah selesai. Nilai `—` menandakan belum ada reminder yang selesai pada pekan tersebut.
 2. Gunakan pemilih **Rentang waktu** (`4 minggu`, `8 minggu`, `12 minggu`, `26 minggu`) di bagian **Tingkat Respons per Minggu** untuk mengatur jumlah pekan yang ditampilkan.
+3. Gunakan pemilih **Segmen** di sebelahnya (`Semua segmen`, `Lansia`, `Ibu`, `Menengah Atas`, `Umum`) untuk melihat satu kelompok customer saja. Pilihan ini berlaku untuk semua angka di Dashboard, termasuk kartu **Perlu follow-up**.
 
 ---
 
@@ -50,7 +52,7 @@ Panduan langkah demi langkah untuk admin Gymnasyum menjalankan alur kerja harian
    - Untuk impor massal lewat **Impor CSV**: klik **Unduh contoh** untuk melihat template kolom (`name,phone,segment,remaining_sessions,joined_at`), pilih file `.csv` (maksimal 500 baris), lalu klik **Impor**. Jika ada kesalahan format atau nomor telepon duplikat, daftar error per baris ditampilkan dan tidak ada data yang tersimpan. Customer yang berhasil diimpor berstatus prioritas **Belum ada** hingga admin menekan **Muat ulang prioritas**.
 4. Klik nama customer untuk membuka **Detail Customer** (`/customers/:id`):
    - Lihat **Profil Customer**, **Prioritas Follow-up** (probabilitas Tinggi/Sedang/Rendah, ringkasan fitur histori, **Faktor alasan prioritas** dalam 2–3 poin Bahasa Indonesia, serta catatan *"Ini rekomendasi, bukan keputusan otomatis."*), **Jadwal Mendatang**, **Histori Kehadiran**, dan **Riwayat Reminder**.
-   - Klik **Buat reminder follow-up** untuk langsung membuka dialog pembuatan reminder dengan customer tersebut sudah terpilih (berlaku untuk seluruh customer, tidak terbatas 100 teratas).
+   - Klik **Buat reminder follow-up** untuk langsung membuka dialog pembuatan reminder dengan customer tersebut sudah terpilih (berlaku untuk seluruh customer, tidak terbatas 100 teratas). Pilihan **Tipe** di dialog awalnya `Pengingat Kelas`, jadi ubah ke `Follow-up` sebelum menyimpan.
 
 ---
 
@@ -86,10 +88,10 @@ Panduan langkah demi langkah untuk admin Gymnasyum menjalankan alur kerja harian
    - Klik **Salin** untuk menyalin teks pesan ke clipboard (muncul konfirmasi **Disalin**), atau
    - Klik **Buka WhatsApp** untuk membuka `https://wa.me/62...?text=...` di tab baru dengan pesan sudah terisi.
 2. Kirim pesan secara manual melalui aplikasi WhatsApp Anda. Aplikasi tidak mengirim pesan otomatis dan tidak mengubah status reminder secara otomatis setelah tautan diklik.
-3. Kembali ke halaman detail reminder, pada bagian **Status Pengiriman**:
-   - Klik **Tandai Terkirim** → konfirmasi (**Ya, lanjutkan**). Status berubah menjadi **Terkirim** dan tercatat pada **Riwayat Status Reminder** beserta waktu WIB dan nama admin.
+3. Kembali ke halaman detail reminder, pada bagian **Aksi Status**:
+   - Klik **Tandai Terkirim** → konfirmasi (**Ya, lanjutkan**). Status berubah menjadi **Terkirim** dan tercatat pada **Timeline Status** beserta waktu WIB dan nama admin.
    - Setelah pelanggan membalas atau melewati batas tunggu, klik **Tandai Direspons** atau **Tandai Tidak Merespons** → konfirmasi. Status akhir ini otomatis memengaruhi histori prediksi prioritas customer berikutnya.
-4. Transisi langsung **Terjadwal → Direspons** atau perubahan ulang dari status akhir **Tidak Merespons** tidak diperbolehkan oleh sistem.
+4. Transisi langsung **Terjadwal → Direspons** atau perubahan ulang dari status akhir (**Direspons** maupun **Tidak Merespons**) tidak diperbolehkan oleh sistem.
 
 ---
 
